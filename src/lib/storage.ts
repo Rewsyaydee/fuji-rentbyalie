@@ -85,3 +85,32 @@ export function bagTotals(items: BagItem[]): BagTotals {
     { rentalSubtotal: 0, deposit: 0, total: 0 },
   );
 }
+
+/** Stable bag line id for a camera + inclusive date range. */
+export function bagItemId(cameraId: string, start: string, end: string): string {
+  return `${cameraId}-${start}-${end}`;
+}
+
+/** Inclusive date ranges overlap when either starts before the other ends. */
+export function rangesOverlap(
+  a: { start: string; end: string },
+  b: { start: string; end: string },
+): boolean {
+  return a.start <= b.end && b.start <= a.end;
+}
+
+/**
+ * Both rentable kits share one busy-date feed and one hand-over slot per day,
+ * so any overlapping dates across bag items are blocked — including an X-M5
+ * item overlapping an X-T30 II item.
+ */
+export function findBagOverlap(
+  items: BagItem[],
+  candidate: { start: string; end: string; id?: string },
+): BagItem | null {
+  for (const item of items) {
+    if (candidate.id && item.id === candidate.id) continue;
+    if (rangesOverlap(candidate, item)) return item;
+  }
+  return null;
+}

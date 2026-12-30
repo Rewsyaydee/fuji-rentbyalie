@@ -9,7 +9,7 @@ import {
   MeshReflectorMaterial,
 } from "@react-three/drei";
 import * as THREE from "three";
-import type { HeroTextures } from "./proceduralTextures";
+import type { HeroStageTextures } from "./proceduralTextures";
 import {
   createLensCausticsMaterial,
   setCausticsTime,
@@ -33,7 +33,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 interface StudioStageProps {
   quality: HeroQuality;
-  textures: HeroTextures;
+  textures: HeroStageTextures;
 }
 
 /** One additive light cone between an apex and a base point. */

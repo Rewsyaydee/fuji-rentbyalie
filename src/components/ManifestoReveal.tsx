@@ -1,10 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MANIFESTO } from "@/data/site";
+
+const useIsoLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type Token =
   | { kind: "word"; key: string; text: string }
@@ -54,15 +57,26 @@ function buildTokens(): Token[] {
 /**
  * One-screen manifesto: every word fades up as the section is scrubbed
  * through, and the three inline photo capsules "develop" from grayscale.
+ *
+ * The paragraph renders fully visible on the server. On the client, a layout
+ * effect "arms" the tokens before first paint so GSAP can scrub opacity and
+ * transform only. No JS, failed GSAP or reduced-motion visitors just read the
+ * finished paragraph.
  */
 export default function ManifestoReveal() {
   const copyRef = useRef<HTMLParagraphElement>(null);
   const tokens = useMemo(() => buildTokens(), []);
 
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
+  useIsoLayoutEffect(() => {
     const copy = copyRef.current;
     if (!copy) return;
+    if (
+      typeof window === "undefined" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof gsap === "undefined"
+    ) {
+      return;
+    }
 
     const items = Array.from(
       copy.querySelectorAll<HTMLElement>("[data-reveal]"),
@@ -76,24 +90,44 @@ export default function ManifestoReveal() {
         if (item.dataset.reveal === "word") {
           item.style.opacity = String(0.14 + 0.86 * t);
         } else {
+          // Opacity + transform only — no filter animation on photos.
           item.style.opacity = String(t);
-          item.style.filter = `grayscale(${1 - t}) blur(${(1 - t) * 5}px)`;
-          item.style.transform = `scale(${0.94 + 0.06 * t})`;
+          item.style.transform = `translate3d(0, ${(1 - t) * 10}%, 0) scale(${0.92 + 0.08 * t})`;
         }
       });
     };
 
+    copy.dataset.armed = "true";
     render(0);
 
-    const trigger = ScrollTrigger.create({
-      trigger: copy,
-      start: "top 80%",
-      end: "bottom 45%",
-      onUpdate: (self) => render(self.progress),
-      onRefresh: (self) => render(self.progress),
-    });
+    let trigger: ScrollTrigger | null = null;
+    try {
+      gsap.registerPlugin(ScrollTrigger);
+      trigger = ScrollTrigger.create({
+        trigger: copy,
+        start: "top 80%",
+        end: "bottom 45%",
+        onUpdate: (self) => render(self.progress),
+        onRefresh: (self) => render(self.progress),
+      });
+    } catch {
+      // GSAP failed mid-flight: drop the armed state so every word is visible.
+      delete copy.dataset.armed;
+      items.forEach((item) => {
+        item.style.opacity = "";
+        item.style.transform = "";
+      });
+      return;
+    }
 
-    return () => trigger.kill();
+    return () => {
+      trigger?.kill();
+      delete copy.dataset.armed;
+      items.forEach((item) => {
+        item.style.opacity = "";
+        item.style.transform = "";
+      });
+    };
   }, []);
 
   return (
@@ -109,6 +143,7 @@ export default function ManifestoReveal() {
 
         <p
           ref={copyRef}
+          data-manifesto=""
           className="mt-10 max-w-6xl font-display text-[clamp(1.9rem,3.9vw,3.6rem)] leading-[1.16] tracking-[-0.01em] text-ink md:mt-14"
         >
           {tokens.map((token) =>
@@ -116,7 +151,7 @@ export default function ManifestoReveal() {
               <span
                 key={token.key}
                 data-reveal="word"
-                className="mr-[0.22em] inline-block opacity-[0.14]"
+                className="mr-[0.22em] inline-block"
               >
                 {token.text}
               </span>
@@ -124,7 +159,7 @@ export default function ManifestoReveal() {
               <span
                 key={token.key}
                 data-reveal="chip"
-                className="mx-1 inline-flex items-end opacity-0"
+                className="mx-1 inline-flex items-end"
               >
                 <span className="relative inline-block h-[0.78em] w-[1.45em] overflow-hidden rounded-full border border-ink/15 align-middle">
                   <Image

@@ -20,7 +20,7 @@ function TickerRow() {
 
 export default function Footer() {
   const hello = encodeURIComponent(
-    "Hi Fuji.rentbyAlie! I'd like to ask about renting the X-M5 kit.",
+    "Hi Fuji.rentbyAlie! I'd like to ask about renting the X-M5 or X-T30 II kit.",
   );
   const waHref = `https://wa.me/${SITE.whatsapp}?text=${hello}`;
 
@@ -40,8 +40,8 @@ export default function Footer() {
             Fuji<span className="italic">.</span>rentbyAlie
           </p>
           <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-ink/75">
-            One Fujifilm X-M5 kit, run by Aliya in Bandar Bukit Puchong 2.
-            Straight-out-of-camera colour for Selangor and KL.
+            Two Fujifilm kits — the X-M5 and X-T30 II — run by Aliya in Bandar
+            Bukit Puchong 2. Straight-out-of-camera colour for Selangor and KL.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a

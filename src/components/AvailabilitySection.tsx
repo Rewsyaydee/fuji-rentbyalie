@@ -7,12 +7,12 @@ import {
   MessageCircle,
   ShoppingBag,
 } from "lucide-react";
-import { PRIMARY_CAMERA } from "@/data/cameras";
 import {
-  LOGISTICS,
-  SITE,
-  type LogisticsId,
-} from "@/data/site";
+  getRentableCamera,
+  PRIMARY_CAMERA,
+  RENTABLE_CAMERAS,
+} from "@/data/cameras";
+import { LOGISTICS, SITE, type LogisticsId } from "@/data/site";
 import { useBooking } from "@/components/booking/BookingProvider";
 import {
   doesRangeHitBusy,
@@ -22,7 +22,10 @@ import {
   todayISO,
   type DateRange,
 } from "@/lib/dates";
-import { quoteForRange } from "@/lib/pricing";
+import { onCameraRequest } from "@/lib/events";
+import { quoteForCameraRange } from "@/lib/pricing";
+import { bagItemId, findBagOverlap } from "@/lib/storage";
+import Reveal from "./Reveal";
 
 const MONTH_NAMES = [
   "January",
@@ -66,11 +69,16 @@ function isDateRange(value: unknown): value is DateRange {
   );
 }
 
+const KIT_NOTE: Record<string, string> = {
+  xm5: "Body + XC 15–45mm kit lens, flash, 2 batteries, charger, SD card, bag & strap.",
+  xt30: "Body + XF 35mm f/1.4 R lens. Remaining accessories confirmed on WhatsApp.",
+};
+
 export default function AvailabilitySection({
   hasIcs,
   embedUrl,
 }: AvailabilityProps) {
-  const { addItem } = useBooking();
+  const { addItem, items } = useBooking();
 
   const today = useSyncExternalStore(noopSubscribe, todayISO, () => null);
   const [viewState, setViewState] = useState<{
@@ -89,10 +97,24 @@ export default function AvailabilitySection({
     hasIcs ? "loading" : "unconfigured",
   );
   const [ranges, setRanges] = useState<DateRange[]>([]);
+  const [cameraId, setCameraId] = useState<string>(PRIMARY_CAMERA.id);
+  const camera = getRentableCamera(cameraId) ?? PRIMARY_CAMERA;
   const [start, setStart] = useState<string | null>(null);
   const [end, setEnd] = useState<string | null>(null);
   const [logistics, setLogistics] = useState<LogisticsId>("pickup");
   const [hint, setHint] = useState<string | null>(null);
+
+  /* The Rates studio and its CTAs announce which kit the visitor is viewing. */
+  useEffect(
+    () =>
+      onCameraRequest((id) => {
+        const next = getRentableCamera(id);
+        if (!next) return;
+        setCameraId(next.id);
+        setHint(null);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!hasIcs) return;
@@ -129,8 +151,17 @@ export default function AvailabilitySection({
 
   const quote = useMemo(() => {
     if (!start || !end) return null;
-    return quoteForRange(start, end);
-  }, [start, end]);
+    return quoteForCameraRange(cameraId, start, end);
+  }, [cameraId, start, end]);
+
+  const bagConflict = useMemo(() => {
+    if (!start || !end) return null;
+    return findBagOverlap(items, {
+      id: bagItemId(camera.id, start, end),
+      start,
+      end,
+    });
+  }, [items, camera.id, start, end]);
 
   const atCurrentMonth = useMemo(() => {
     if (!view || !today) return true;
@@ -186,14 +217,14 @@ export default function AvailabilitySection({
   };
 
   const handleAddToBag = () => {
-    if (!start || !end || !quote) return;
+    if (!start || !end || !quote || !camera.rateCard) return;
     const option =
       LOGISTICS.find((entry) => entry.id === logistics) ?? LOGISTICS[0];
 
-    addItem({
-      id: `${PRIMARY_CAMERA.id}-${start}-${end}`,
-      cameraId: PRIMARY_CAMERA.id,
-      cameraName: PRIMARY_CAMERA.name,
+    const added = addItem({
+      id: bagItemId(camera.id, start, end),
+      cameraId: camera.id,
+      cameraName: camera.name,
       start,
       end,
       days: quote.days,
@@ -204,15 +235,23 @@ export default function AvailabilitySection({
       logistics: option.id,
       logisticsLabel: option.message,
     });
+
+    if (!added) {
+      setHint(
+        "Those dates overlap a kit already in your bag — remove it or pick different dates.",
+      );
+    } else {
+      setHint(null);
+    }
   };
 
   const whatsappHref = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(
-    "Hi Fuji.rentbyAlie! I'd like to check availability for the X-M5 kit.",
+    "Hi Fuji.rentbyAlie! I'd like to check availability for the X-M5 / X-T30 II kits.",
   )}`;
 
   const notice =
     source === "ics"
-      ? "Live availability from Aliya's calendar — busy dates are crossed out."
+      ? "Live availability from Aliya's shared calendar — busy dates are crossed out for both kits."
       : source === "loading"
         ? "Checking the live calendar…"
         : source === "error"
@@ -228,7 +267,7 @@ export default function AvailabilitySection({
         aria-label="Availability"
       >
         <div className="shell">
-          <div className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
+          <Reveal className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="eyebrow text-ink/55">06 — Availability</p>
               <h2 className="mt-4 font-display text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[0.95] tracking-[-0.01em]">
@@ -236,10 +275,10 @@ export default function AvailabilitySection({
               </h2>
             </div>
             <p className="max-w-sm text-[15px] leading-relaxed text-ink/70">
-              This is Aliya&apos;s rental calendar. Any day with an entry is
-              already taken.
+              This is Aliya&apos;s shared rental calendar for both the X-M5 and
+              X-T30 II kits. Any day with an entry is already taken.
             </p>
-          </div>
+          </Reveal>
 
           <div className="mt-8 overflow-hidden rounded-[28px] border border-ink/15 bg-cream p-2">
             <iframe
@@ -276,7 +315,7 @@ export default function AvailabilitySection({
       aria-label="Availability and date picker"
     >
       <div className="shell">
-        <div className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow text-ink/55">06 — Availability</p>
             <h2 className="mt-4 font-display text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[0.95] tracking-[-0.01em]">
@@ -285,11 +324,56 @@ export default function AvailabilitySection({
           </div>
           <p className="max-w-sm text-[15px] leading-relaxed text-ink/70">
             Tap a start date, then a return date. Rental days are inclusive, so
-            a 10th–12th pick is three days.
+            a 10th–12th pick is three days. Both kits share one live calendar
+            and one unit each.
           </p>
+        </Reveal>
+
+        {/* Camera selector */}
+        <div className="mt-7 flex flex-col gap-3 rounded-[24px] border border-ink/15 bg-cream p-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
+          <div>
+            <p className="eyebrow text-ink/50">Which kit?</p>
+            <p className="mt-1.5 text-sm text-ink/65">{KIT_NOTE[camera.id]}</p>
+          </div>
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Choose a camera kit"
+          >
+            {RENTABLE_CAMERAS.map((option) => {
+              const active = cameraId === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => {
+                    setCameraId(option.id);
+                    setHint(null);
+                  }}
+                  aria-pressed={active}
+                  className={`rounded-full border px-4 py-2.5 text-left transition-colors ${
+                    active
+                      ? "border-ink bg-ink text-cream"
+                      : "border-ink/20 text-ink hover:bg-mustard/40"
+                  }`}
+                >
+                  <span className="block font-display text-[1.2rem] leading-none">
+                    {option.shortName}
+                  </span>
+                  <span
+                    className={`mt-1 block font-mono text-[9px] uppercase tracking-[0.12em] ${
+                      active ? "text-cream/65" : "text-ink/50"
+                    }`}
+                  >
+                    from RM{option.fromPrice}/day
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-10">
           {/* Calendar */}
           <div className="rounded-[28px] border border-ink/15 bg-cream p-4 md:p-6">
             {view ? (
@@ -400,7 +484,13 @@ export default function AvailabilitySection({
 
           {/* Selection summary */}
           <div className="flex flex-col rounded-[28px] border border-ink/15 bg-cream p-6 md:p-8">
-            <p className="eyebrow text-ink/55">Your dates</p>
+            <div className="flex items-start justify-between gap-4">
+              <p className="eyebrow text-ink/55">Your dates</p>
+              <span className="inline-flex items-center gap-2 rounded-full border border-ink/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink/70">
+                <span className="h-1.5 w-1.5 rounded-full bg-mustard" />
+                {camera.name}
+              </span>
+            </div>
 
             {quote && start && end ? (
               <>
@@ -448,9 +538,19 @@ export default function AvailabilitySection({
             ) : (
               <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-ink/65">
                 Tap a start date on the calendar, then a return date. The rate
-                updates as you go.
+                for the {camera.shortName} updates as you go — both kits use the
+                same rate card.
               </p>
             )}
+
+            {bagConflict && quote ? (
+              <p role="status" className="mt-3 text-sm text-[#a33a2b]">
+                Your bag already holds the {bagConflict.cameraName} (
+                {formatDateShort(bagConflict.start)} –{" "}
+                {formatDateShort(bagConflict.end)}) on overlapping dates. Remove
+                it or pick different dates.
+              </p>
+            ) : null}
 
             {hint ? (
               <p role="status" className="mt-3 text-sm text-[#a33a2b]">
@@ -492,11 +592,11 @@ export default function AvailabilitySection({
             <button
               type="button"
               onClick={handleAddToBag}
-              disabled={!quote}
+              disabled={!quote || Boolean(bagConflict)}
               className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 font-mono text-[11px] uppercase tracking-[0.14em] text-cream transition-colors hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-40 md:mt-auto md:mb-0"
             >
               <ShoppingBag size={15} />
-              Add to Booking Bag
+              Add {camera.shortName} to Booking Bag
             </button>
 
             <p

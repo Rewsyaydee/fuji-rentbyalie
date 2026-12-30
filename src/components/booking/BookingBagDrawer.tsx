@@ -151,7 +151,7 @@ export default function BookingBagDrawer() {
                 The bag is empty.
               </p>
               <p className="mt-2 text-sm text-ink/70">
-                Pick your dates and add the X-M5 kit.
+                Pick your dates and add the X-M5 or X-T30 II kit.
               </p>
               <button
                 type="button"
@@ -341,7 +341,8 @@ export default function BookingBagDrawer() {
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-ink/55">
               Aliya replies on WhatsApp to confirm the dates, then sends the
-              DuitNow QR for the RM50 deposit.
+              DuitNow QR for the RM50 deposit per kit. Kits share one calendar,
+              so bag dates can&apos;t overlap.
             </p>
           </div>
         ) : null}

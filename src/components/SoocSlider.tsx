@@ -10,6 +10,7 @@ import Image from "next/image";
 import { ChevronsLeftRight } from "lucide-react";
 import { SOOC_PAIRS } from "@/data/site";
 import { clamp } from "@/lib/dates";
+import Reveal from "./Reveal";
 
 const RAW_FILTER = "saturate(0.68) contrast(0.9) brightness(1.06)";
 const SOOC_FILTER = "saturate(1.18) contrast(1.06)";
@@ -69,7 +70,7 @@ export default function SoocSlider() {
       className="relative bg-cream py-24 md:py-32"
     >
       <div className="shell">
-        <div className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow text-ink/55">04 — SOOC</p>
             <h2 className="mt-4 max-w-xl font-display text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[0.95] tracking-[-0.01em]">
@@ -82,9 +83,9 @@ export default function SoocSlider() {
             Drag the line. The left is the flat RAW preview; the right is the
             JPEG that comes straight off the X-M5 card.
           </p>
-        </div>
+        </Reveal>
 
-        <div className="mt-8 flex flex-wrap items-center gap-2">
+        <Reveal className="mt-8 flex flex-wrap items-center gap-2" y={14}>
           {SOOC_PAIRS.map((item, index) => (
             <button
               key={item.id}
@@ -103,9 +104,9 @@ export default function SoocSlider() {
               {item.label}
             </button>
           ))}
-        </div>
+        </Reveal>
 
-        <div className="mt-5 rounded-[28px] border border-ink/15 bg-cream-deep p-2 md:p-3">
+        <Reveal className="mt-5 rounded-[28px] border border-ink/15 bg-cream-deep p-2 md:p-3" delay={0.05}>
           <div
             ref={frameRef}
             data-cursor="drag"
@@ -172,7 +173,7 @@ export default function SoocSlider() {
               </span>
             </div>
           </div>
-        </div>
+        </Reveal>
 
         <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-ink/50">
           {pair.label} · Fujifilm X-M5 · SOOC JPEG · drag or use ← → keys

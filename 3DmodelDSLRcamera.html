@@ -1,0 +1,2578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Camera Studio — AURA-X1 DSLR, Fujifilm X-T30 II &amp; X-M5</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #07080c;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f3f4f6;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    .glass-bar {
+      background: rgba(11, 13, 19, 0.62);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+    }
+    .glass-drawer {
+      background: rgba(11, 13, 19, 0.82);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+    .btn-studio {
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      background: transparent;
+      border: 1px solid transparent;
+      color: #d1d5db;
+    }
+    .btn-studio:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #fff;
+    }
+    .btn-studio:active { transform: scale(0.96); }
+    .btn-studio.active {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+    .btn-outline {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .btn-outline.active {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.62);
+      color: #fecaca;
+    }
+    .btn-model.active {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0b0d12;
+      font-weight: 600;
+    }
+    .fx-chip.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.62);
+      color: #bae6fd;
+    }
+    .btn-tab.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+    .btn-shutter {
+      background: linear-gradient(145deg, #ef4444, #b91c1c);
+      border: 1px solid rgba(255, 170, 170, 0.4);
+      box-shadow: 0 4px 18px rgba(220, 38, 38, 0.38);
+      transition: all 0.18s ease;
+    }
+    .btn-shutter:hover { filter: brightness(1.08); }
+    .btn-shutter:active { transform: scale(0.95); }
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255,255,255,0.18);
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #ef4444;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #ef4444;
+      cursor: pointer;
+    }
+    #grade-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: background 0.45s ease;
+      background: radial-gradient(circle at 50% 44%, rgba(255,255,255,0) 42%, rgba(4,6,10,0.46) 100%);
+      mix-blend-mode: multiply;
+    }
+    #canvas-container canvas { transition: filter 0.35s ease; }
+    body.grade-neutral #canvas-container canvas { filter: contrast(1.06) saturate(1.04) brightness(1.02); }
+    body.grade-classic #canvas-container canvas { filter: contrast(1.09) saturate(0.9) sepia(0.14) brightness(1.03); }
+    body.grade-teal #canvas-container canvas { filter: contrast(1.14) saturate(1.18) brightness(1.01) hue-rotate(-4deg); }
+    body.grade-noir #canvas-container canvas { filter: grayscale(1) contrast(1.22) brightness(1.04); }
+    body.grade-classic #grade-overlay { background: radial-gradient(circle at 50% 42%, rgba(255,235,205,0.08) 0%, rgba(18,22,28,0.52) 100%); }
+    body.grade-teal #grade-overlay { background: radial-gradient(circle at 38% 36%, rgba(255,160,90,0.12) 0%, rgba(8,36,48,0.54) 100%); }
+    body.grade-noir #grade-overlay { background: radial-gradient(circle at 50% 44%, rgba(255,255,255,0) 35%, rgba(0,0,0,0.68) 100%); }
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.96), rgba(255,244,224,0.42) 45%, rgba(255,255,255,0) 75%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+    }
+    .principle-chip {
+      transition: all 0.18s ease;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+    }
+    .principle-chip:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(239,68,68,0.4);
+    }
+    .principle-chip.lit {
+      background: rgba(239,68,68,0.2);
+      border-color: rgba(239,68,68,0.75);
+      color: #fff;
+    }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+  </style>
+</head>
+<body class="grade-neutral">
+  <div id="canvas-container" aria-label="Interactive 3D Camera Studio Viewport"></div>
+  <div id="grade-overlay"></div>
+  <div id="flash-overlay"></div>
+
+  <!-- Minimal Single-Row Top Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Active Model Info + Compact Switcher -->
+    <div class="glass-bar rounded-full pl-3.5 pr-1.5 py-1 flex items-center gap-3 pointer-events-auto max-w-full overflow-x-auto">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.9)]"></span>
+        <div class="hidden sm:block leading-none">
+          <div id="hud-title" class="text-[11px] font-semibold tracking-tight text-white">AURA-X1 DSLR</div>
+          <div id="hud-subtitle" class="text-[9px] text-neutral-400 mt-0.5">50mm f/1.4</div>
+        </div>
+      </div>
+      <div class="hidden sm:block h-4 w-px bg-white/10 shrink-0"></div>
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button id="model-dslr" class="btn-studio btn-model active text-[11px] px-2.5 py-1 rounded-full">DSLR</button>
+        <button id="model-xt30" class="btn-studio btn-model text-[11px] px-2.5 py-1 rounded-full">X-T30 II</button>
+        <button id="model-xm5" class="btn-studio btn-model text-[11px] px-2.5 py-1 rounded-full">X-M5</button>
+      </div>
+    </div>
+
+    <!-- Right: Compact Readout + Audio + Controls Drawer Button -->
+    <div class="glass-bar rounded-full p-1 flex items-center gap-1 pointer-events-auto shrink-0">
+      <div class="hidden md:flex items-center gap-2 px-2.5 text-[10px] font-mono">
+        <span id="hud-readout" class="text-emerald-400">1/250 f/2.8</span>
+        <span id="hud-shots" class="text-neutral-400">0142</span>
+      </div>
+      <button id="btn-sound" class="btn-studio active rounded-full px-2.5 py-1 text-[10px] font-medium" title="Toggle Shutter Audio">SFX</button>
+      <button id="btn-controls" class="btn-studio btn-outline rounded-full px-3 py-1 text-[11px] font-medium">Controls</button>
+    </div>
+  </header>
+
+  <!-- Subtle Floating Toast -->
+  <div id="toast-pill" class="fixed top-14 left-1/2 -translate-x-1/2 z-20 glass-bar rounded-full px-3.5 py-1 text-[11px] text-neutral-200 pointer-events-none opacity-0 transition-opacity duration-300 whitespace-nowrap">
+    Ready
+  </div>
+
+  <!-- Collapsible Right Studio Inspector Drawer (Closed by default for maximum viewport clarity!) -->
+  <aside id="studio-drawer" class="fixed top-14 right-3 bottom-16 z-30 w-72 max-w-[calc(100vw-1.5rem)] glass-drawer rounded-2xl flex flex-col overflow-hidden transition-all duration-300 ease-out translate-x-full opacity-0 pointer-events-none">
+    <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-white/10">
+      <div class="flex items-center gap-1">
+        <button id="tab-btn-camera" class="btn-studio btn-tab active text-[11px] font-medium px-2.5 py-1 rounded-lg">Camera</button>
+        <button id="tab-btn-fx" class="btn-studio btn-tab text-[11px] font-medium px-2.5 py-1 rounded-lg">Look / FX</button>
+        <button id="tab-btn-principles" class="btn-studio btn-tab text-[11px] font-medium px-2.5 py-1 rounded-lg">12 Rules</button>
+      </div>
+      <button id="close-drawer" class="text-neutral-400 hover:text-white text-xs px-1.5 py-0.5 rounded-lg hover:bg-white/10">✕</button>
+    </div>
+
+    <div class="p-3.5 overflow-y-auto flex-1 flex flex-col gap-3">
+      <!-- Tab 1: Camera Mechanical Controls & Sliders -->
+      <div id="tab-panel-camera" class="flex flex-col gap-3.5">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-neutral-400 mb-2">Mechanical Actions</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-lens-detach" class="btn-studio btn-outline rounded-xl px-2.5 py-2 text-[11px] font-medium">Detach Lens</button>
+            <button id="btn-lcd" class="btn-studio btn-outline rounded-xl px-2.5 py-2 text-[11px] font-medium">Flip LCD</button>
+            <button id="btn-hood" class="btn-studio btn-outline active rounded-xl px-2.5 py-2 text-[11px] font-medium col-span-2">Lens Hood</button>
+          </div>
+        </div>
+
+        <div class="border-t border-white/10 pt-3 flex flex-col gap-3">
+          <div class="text-[10px] uppercase tracking-wider text-neutral-400">Optics &amp; Lighting</div>
+          <label class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[11px] text-neutral-300">
+              <span id="lbl-aperture">Aperture Iris</span>
+              <span id="val-aperture" class="font-mono text-white">f/2.8</span>
+            </div>
+            <input id="slider-aperture" type="range" min="1.4" max="16" step="0.1" value="2.8" class="studio-slider" />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[11px] text-neutral-300">
+              <span>Focus Rack Ring</span>
+              <span id="val-focus" class="font-mono text-white">1.2m</span>
+            </div>
+            <input id="slider-focus" type="range" min="0" max="1" step="0.01" value="0.35" class="studio-slider" />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[11px] text-neutral-300">
+              <span>Orbit Light Angle</span>
+              <span id="val-light" class="font-mono text-white">42°</span>
+            </div>
+            <input id="slider-light" type="range" min="0" max="360" step="1" value="42" class="studio-slider" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Tab 2: Rendering FX & Color Grading -->
+      <div id="tab-panel-fx" class="hidden flex flex-col gap-3.5">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-neutral-400 mb-2">Rendering Layers (A/B)</div>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button id="fx-reflection" class="btn-studio btn-outline fx-chip active rounded-xl px-3 py-2 text-[11px] font-medium text-left">Planar Reflection</button>
+            <button id="fx-volumetric" class="btn-studio btn-outline fx-chip active rounded-xl px-3 py-2 text-[11px] font-medium text-left">Volumetric Light</button>
+            <button id="fx-bloom" class="btn-studio btn-outline fx-chip active rounded-xl px-3 py-2 text-[11px] font-medium text-left">Emissive Bloom</button>
+            <button id="fx-instanced" class="btn-studio btn-outline fx-chip active rounded-xl px-3 py-2 text-[11px] font-medium text-left">Instanced Knurls &amp; Bolts</button>
+          </div>
+        </div>
+
+        <div class="border-t border-white/10 pt-3">
+          <div class="text-[10px] uppercase tracking-wider text-neutral-400 mb-2">Color Grade Preset</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="grade-neutral" class="btn-studio btn-outline fx-chip active rounded-xl px-2.5 py-2 text-[11px] font-medium">Cinema</button>
+            <button id="grade-classic" class="btn-studio btn-outline fx-chip rounded-xl px-2.5 py-2 text-[11px] font-medium">Fuji CC</button>
+            <button id="grade-teal" class="btn-studio btn-outline fx-chip rounded-xl px-2.5 py-2 text-[11px] font-medium">Teal/Gold</button>
+            <button id="grade-noir" class="btn-studio btn-outline fx-chip rounded-xl px-2.5 py-2 text-[11px] font-medium">Noir</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: 12 Principles of Animation -->
+      <div id="tab-panel-principles" class="hidden flex flex-col gap-2">
+        <p class="text-[10px] text-neutral-400 leading-relaxed">
+          Tap any principle to preview it live on the active camera.
+        </p>
+        <div id="principles-list" class="flex flex-col gap-1.5"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Slim Single-Row Bottom Action Dock -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-1.5rem)]">
+    <div class="glass-bar rounded-full p-1 flex items-center gap-1 overflow-x-auto">
+      <button id="btn-shutter" class="btn-shutter rounded-full px-3.5 py-1.5 text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0">
+        <span class="w-2 h-2 rounded-full border border-white"></span>
+        Shoot
+      </button>
+
+      <div class="h-4 w-px bg-white/10 mx-0.5 shrink-0"></div>
+
+      <button id="view-hero" class="btn-studio active text-[11px] px-2.5 py-1.5 rounded-full shrink-0">Hero</button>
+      <button id="view-lens" class="btn-studio text-[11px] px-2.5 py-1.5 rounded-full shrink-0">Lens</button>
+      <button id="view-top" class="btn-studio text-[11px] px-2.5 py-1.5 rounded-full shrink-0">Top</button>
+      <button id="view-rear" class="btn-studio text-[11px] px-2.5 py-1.5 rounded-full shrink-0">Rear</button>
+      <button id="view-side" class="btn-studio text-[11px] px-2.5 py-1.5 rounded-full shrink-0">Ports</button>
+
+      <div class="h-4 w-px bg-white/10 mx-0.5 shrink-0"></div>
+
+      <button id="btn-flash" class="btn-studio btn-outline rounded-full px-2.5 py-1.5 text-[11px] shrink-0">Flash</button>
+      <button id="btn-explode" class="btn-studio btn-outline rounded-full px-2.5 py-1.5 text-[11px] shrink-0">Explode</button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. AUDIO SYNTHESIZER (Mechanical DSLR Mirror Slap & Mirrorless Leaf Snap)
+    // =========================================================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function playAFBeep() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      const base = state.activeModel === 'xm5' ? 2760 : state.activeModel === 'xt30' ? 2580 : 2140;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.setValueAtTime(base + 290, now + 0.042);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.055, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.088);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.095);
+    }
+
+    function playShutterClick() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const isFuji = state.activeModel === 'xt30' || state.activeModel === 'xm5';
+
+      const osc = audioCtx.createOscillator();
+      const oscGain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isFuji ? 225 : 158, now);
+      osc.frequency.exponentialRampToValueAtTime(isFuji ? 68 : 40, now + (isFuji ? 0.042 : 0.068));
+      oscGain.gain.setValueAtTime(isFuji ? 0.14 : 0.23, now);
+      oscGain.gain.exponentialRampToValueAtTime(0.0001, now + (isFuji ? 0.05 : 0.078));
+      osc.connect(oscGain); oscGain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.08);
+
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.14);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const makeSnap = (offset, freq, peak, dur) => {
+        const src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = freq;
+        filter.Q.value = isFuji ? 2.5 : 1.55;
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(peak, now + offset + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+        src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        src.start(now + offset); src.stop(now + offset + dur + 0.01);
+      };
+      if (isFuji) {
+        makeSnap(0.0, 3650, 0.2, 0.02);
+        makeSnap(0.028, 2850, 0.15, 0.026);
+      } else {
+        makeSnap(0.0, 2600, 0.24, 0.032);
+        makeSnap(0.038, 1900, 0.18, 0.048);
+      }
+    }
+
+    // =========================================================================
+    // 2. HIGH-RESOLUTION PROCEDURAL PBR TEXTURES
+    // =========================================================================
+    function createStudioEnvTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 512;
+      const ctx = c.getContext('2d');
+      const bg = ctx.createLinearGradient(0, 0, 0, c.height);
+      bg.addColorStop(0, '#2c3549');
+      bg.addColorStop(0.38, '#10141d');
+      bg.addColorStop(0.75, '#07090d');
+      bg.addColorStop(1, '#040507');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, c.width, c.height);
+
+      const addBox = (x, y, w, h, color, blur) => {
+        ctx.save(); ctx.filter = `blur(${blur}px)`; ctx.fillStyle = color; ctx.fillRect(x, y, w, h); ctx.restore();
+      };
+      // Beauty dish overhead
+      addBox(360, 14, 300, 44, 'rgba(255,252,244,0.95)', 12);
+      // Warm key strip softbox
+      addBox(95, 58, 145, 220, 'rgba(255,244,225,0.98)', 14);
+      // Narrow bright specular kicker
+      addBox(275, 80, 28, 190, 'rgba(255,255,255,0.95)', 6);
+      // Cool blue rim strip
+      addBox(690, 68, 120, 220, 'rgba(155,212,255,0.92)', 16);
+      addBox(865, 95, 34, 175, 'rgba(220,242,255,0.88)', 8);
+      // Subtle floor bounce card
+      addBox(120, 385, 780, 48, 'rgba(115,135,175,0.28)', 22);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createLeatherPBR(repeatX = 3, repeatY = 2, grainCount = 5800) {
+      const size = 512;
+      const bump = document.createElement('canvas'); bump.width = bump.height = size;
+      const bctx = bump.getContext('2d');
+      bctx.fillStyle = '#242424'; bctx.fillRect(0, 0, size, size);
+
+      const col = document.createElement('canvas'); col.width = col.height = size;
+      const cctx = col.getContext('2d');
+      cctx.fillStyle = '#121418'; cctx.fillRect(0, 0, size, size);
+
+      const rough = document.createElement('canvas'); rough.width = rough.height = size;
+      const rctx = rough.getContext('2d');
+      rctx.fillStyle = '#f2f2f2'; rctx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < grainCount; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 1.6 + Math.random() * 2.5;
+        const v = 130 + Math.floor(Math.random() * 125);
+        bctx.fillStyle = `rgb(${v},${v},${v})`;
+        bctx.beginPath(); bctx.arc(x, y, r, 0, Math.PI * 2); bctx.fill();
+
+        const cv = 18 + Math.floor(Math.random() * 16);
+        cctx.fillStyle = `rgb(${cv},${cv + 2},${cv + 4})`;
+        cctx.beginPath(); cctx.arc(x, y, r * 0.88, 0, Math.PI * 2); cctx.fill();
+
+        // Peaks of pebbles are slightly glossier than crevices
+        const rv = 175 + Math.floor(Math.random() * 45);
+        rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+        rctx.beginPath(); rctx.arc(x, y, r * 0.72, 0, Math.PI * 2); rctx.fill();
+      }
+      const map = new THREE.CanvasTexture(col);
+      const bumpMap = new THREE.CanvasTexture(bump);
+      const roughnessMap = new THREE.CanvasTexture(rough);
+      [map, bumpMap, roughnessMap].forEach(t => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(repeatX, repeatY);
+      });
+      return { map, bumpMap, roughnessMap };
+    }
+
+    function createKnurlTexture(cols = 72) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#141414'; ctx.fillRect(0, 0, c.width, c.height);
+      const step = c.width / cols;
+      for (let i = 0; i < cols; i++) {
+        const g = ctx.createLinearGradient(i * step, 0, (i + 1) * step, 0);
+        g.addColorStop(0, '#0a0a0a'); g.addColorStop(0.5, '#f5f5f5'); g.addColorStop(1, '#0a0a0a');
+        ctx.fillStyle = g; ctx.fillRect(i * step, 0, step, c.height);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createBrushedMetalTexture(base = 120, amp = 55) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = `rgb(${base},${base},${base})`; ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y++) {
+        const v = Math.max(0, Math.min(255, base - amp / 2 + Math.floor(Math.random() * amp)));
+        ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(0, y, 512, 1);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createTurntableTexture() {
+      const c = document.createElement('canvas'); c.width = c.height = 1024;
+      const ctx = c.getContext('2d');
+      const cx = 512, cy = 512;
+      const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, 512);
+      bg.addColorStop(0, '#181c26'); bg.addColorStop(0.55, '#0f1219'); bg.addColorStop(1, '#080a0e');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 1024);
+      // Concentric machined lathe rings
+      for (let r = 80; r < 508; r += 8) {
+        ctx.strokeStyle = r % 40 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)';
+        ctx.lineWidth = r % 80 === 0 ? 1.5 : 1;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Subtle degree ticks around outer bezel
+      for (let d = 0; d < 72; d++) {
+        const a = (d / 72) * Math.PI * 2;
+        const r1 = d % 6 === 0 ? 452 : 464;
+        ctx.strokeStyle = d % 6 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * 476, cy + Math.sin(a) * 476);
+        ctx.stroke();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createFresnelFlashTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dde4ec'; ctx.fillRect(0, 0, 256, 128);
+      for (let x = 0; x < 256; x += 6) {
+        ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x, 0, 2, 128);
+        ctx.fillStyle = 'rgba(130,150,175,0.45)'; ctx.fillRect(x + 2, 0, 2, 128);
+      }
+      for (let y = 0; y < 128; y += 16) {
+        ctx.fillStyle = 'rgba(100,120,145,0.22)'; ctx.fillRect(0, y, 256, 2);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createDialTopTexture(labels, bgColor = '#1b1d22', textColor = '#f3f4f6', highlightMap = {}) {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const ctx = c.getContext('2d');
+      const cx = 256, cy = 256;
+      ctx.fillStyle = bgColor; ctx.fillRect(0, 0, 512, 512);
+      for (let r = 18; r < 252; r += 3) {
+        ctx.strokeStyle = `rgba(255,255,255,${0.018 + (r % 6 === 0 ? 0.03 : 0)})`;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Subtle tick notches
+      for (let i = 0; i < labels.length * 2; i++) {
+        const ang = (i / (labels.length * 2)) * Math.PI * 2 - Math.PI / 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 234, cy + Math.sin(ang) * 234);
+        ctx.lineTo(cx + Math.cos(ang) * 250, cy + Math.sin(ang) * 250);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      labels.forEach((lbl, i) => {
+        const ang = (i / labels.length) * Math.PI * 2 - Math.PI / 2;
+        const rx = cx + Math.cos(ang) * 180;
+        const ry = cy + Math.sin(ang) * 180;
+        ctx.save(); ctx.translate(rx, ry); ctx.rotate(ang + Math.PI / 2);
+        ctx.font = lbl.length >= 4 ? 'bold 28px Inter, sans-serif' : lbl.length === 3 ? 'bold 34px Inter, sans-serif' : 'bold 42px Inter, sans-serif';
+        ctx.fillStyle = highlightMap[lbl] || textColor;
+        ctx.fillText(lbl, 0, 0);
+        ctx.restore();
+      });
+      ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy, 88, 0, Math.PI * 2); ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createFrontBezelTexture(topText, botText) {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const ctx = c.getContext('2d');
+      const cx = 256, cy = 256;
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 194, 0, Math.PI * 2); ctx.stroke();
+
+      const drawArcText = (str, radius, startAng, dir = 1) => {
+        ctx.font = '600 18px Inter, sans-serif';
+        ctx.fillStyle = 'rgba(235,238,244,0.88)';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const step = dir * 0.088;
+        const offset = startAng - (str.length * step) / 2;
+        for (let i = 0; i < str.length; i++) {
+          const a = offset + i * step;
+          ctx.save();
+          ctx.translate(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+          ctx.rotate(a + (dir > 0 ? Math.PI / 2 : -Math.PI / 2));
+          ctx.fillText(str[i], 0, 0);
+          ctx.restore();
+        }
+      };
+      drawArcText(topText, 210, -Math.PI / 2, 1);
+      drawArcText(botText, 210, Math.PI / 2, -1);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createDistanceScaleTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0c0e12'; ctx.fillRect(0, 0, 512, 128);
+      ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center';
+      const ft = ['1.5', '2.5', '4', '7', '15', '30', '∞'];
+      const m  = ['0.45', '0.7', '1.2', '2', '5', '10', '∞'];
+      ft.forEach((v, i) => {
+        const x = 48 + i * 68;
+        ctx.fillStyle = '#60a5fa'; ctx.fillText(v, x, 42);
+        ctx.fillStyle = '#f3f4f6'; ctx.fillText(m[i], x, 88);
+        ctx.fillStyle = '#9ca3af'; ctx.fillRect(x - 1, 52, 2, 14);
+      });
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(254, 0, 4, 128);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '18px sans-serif';
+      ctx.fillText('ft', 18, 42); ctx.fillText('m', 18, 88);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createApertureBandTexture() {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#181a1f'; ctx.fillRect(0, 0, 1024, 128);
+      const stops = ['A', '16', '11', '8', '5.6', '4', '2.8', '2', '1.4'];
+      ctx.font = 'bold 34px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      stops.forEach((s, i) => {
+        const x = 90 + i * 98;
+        ctx.fillStyle = s === 'A' ? '#f87171' : '#f3f4f6';
+        ctx.fillText(s, x, 64);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillRect(x - 1, 16, 2, 18);
+      });
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createTextBadgeTexture(text, color = '#f1f5f9', font = '700 78px Inter, sans-serif', w = 512, h = 140) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = color; ctx.font = font;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 2);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createLensBandTexture(text, accent = '#f59e0b', accentLabel = 'PRO') {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#16181d'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#e5e7eb'; ctx.font = '600 32px Inter, sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 38, 66);
+      if (accentLabel) {
+        ctx.fillStyle = accent; ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.fillText(accentLabel, 910, 66);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createShadowDiscTexture() {
+      const c = document.createElement('canvas'); c.width = c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(256, 256, 20, 256, 256, 245);
+      g.addColorStop(0, 'rgba(0,0,0,0.82)'); g.addColorStop(0.55, 'rgba(0,0,0,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createButtonLabelTexture(txt, color = '#d1d5db') {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 48;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 160, 48);
+      ctx.fillStyle = color; ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, 80, 24);
+      return new THREE.CanvasTexture(c);
+    }
+
+    // Dynamic LCD canvases
+    const topLcdCanvas = document.createElement('canvas'); topLcdCanvas.width = 512; topLcdCanvas.height = 256;
+    const topLcdCtx = topLcdCanvas.getContext('2d');
+    const topLcdTex = new THREE.CanvasTexture(topLcdCanvas);
+
+    const dslrRearLcdCanvas = document.createElement('canvas'); dslrRearLcdCanvas.width = 640; dslrRearLcdCanvas.height = 420;
+    const dslrRearLcdCtx = dslrRearLcdCanvas.getContext('2d');
+    const dslrRearLcdTex = new THREE.CanvasTexture(dslrRearLcdCanvas);
+
+    const fujiRearLcdCanvas = document.createElement('canvas'); fujiRearLcdCanvas.width = 640; fujiRearLcdCanvas.height = 420;
+    const fujiRearLcdCtx = fujiRearLcdCanvas.getContext('2d');
+    const fujiRearLcdTex = new THREE.CanvasTexture(fujiRearLcdCanvas);
+
+    const xm5RearLcdCanvas = document.createElement('canvas'); xm5RearLcdCanvas.width = 640; xm5RearLcdCanvas.height = 420;
+    const xm5RearLcdCtx = xm5RearLcdCanvas.getContext('2d');
+    const xm5RearLcdTex = new THREE.CanvasTexture(xm5RearLcdCanvas);
+
+    // =========================================================================
+    // 3. SHARED STATE & LIVE LCD RENDERING (WITH HISTOGRAM)
+    // =========================================================================
+    const state = {
+      activeModel: 'dslr',
+      aperture: 2.8,
+      focus: 0.35,
+      shutterCount: 142,
+      flashOpen: false,
+      exploded: false,
+      lensDetached: false,
+      lcdOpen: false,
+      hoodOn: true,
+      shutterBusy: false,
+      switching: false,
+      capturedFlash: 0,
+      afLocked: false
+    };
+
+    function updateTopLcd() {
+      const ctx = topLcdCtx;
+      ctx.fillStyle = '#97a68d'; ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 246);
+      ctx.fillStyle = '#182114';
+      ctx.font = 'bold 74px monospace'; ctx.textAlign = 'left'; ctx.fillText('1/250', 28, 96);
+      ctx.font = 'bold 68px monospace'; ctx.fillText(`f/${state.aperture.toFixed(1)}`, 280, 96);
+      ctx.font = 'bold 34px monospace'; ctx.fillText('ISO 400', 30, 166); ctx.fillText('AF-S  RAW+J', 30, 218);
+      ctx.textAlign = 'right'; ctx.font = 'bold 46px monospace'; ctx.fillText(`[${String(state.shutterCount).padStart(4, '0')}]`, 484, 218);
+      ctx.strokeStyle = '#182114'; ctx.lineWidth = 5; ctx.strokeRect(410, 134, 68, 32);
+      ctx.fillRect(478, 142, 8, 16); ctx.fillRect(418, 141, 14, 18); ctx.fillRect(436, 141, 14, 18); ctx.fillRect(454, 141, 14, 18);
+      topLcdTex.needsUpdate = true;
+    }
+
+    function drawLiveView(ctx, tex, isFuji) {
+      const w = 640, h = 420;
+      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.74);
+      if (isFuji) {
+        sky.addColorStop(0, '#1e3a4c'); sky.addColorStop(0.5, '#5a6e73'); sky.addColorStop(1, '#d8b48a');
+      } else {
+        sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.55, '#3b2e5a'); sky.addColorStop(1, '#f97316');
+      }
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+
+      const sunX = (isFuji ? 250 : 320) + (state.focus - 0.5) * 44;
+      const sunGrad = ctx.createRadialGradient(sunX, isFuji ? 215 : 232, 8, sunX, isFuji ? 215 : 232, 115);
+      sunGrad.addColorStop(0, '#fff7ed');
+      sunGrad.addColorStop(0.35, isFuji ? 'rgba(253,224,171,0.58)' : 'rgba(251,191,36,0.65)');
+      sunGrad.addColorStop(1, 'rgba(251,146,60,0)');
+      ctx.fillStyle = sunGrad; ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = isFuji ? '#2c3539' : '#1e1b2e';
+      ctx.beginPath(); ctx.moveTo(0, 320); ctx.lineTo(120, 215); ctx.lineTo(240, 275); ctx.lineTo(385, 195); ctx.lineTo(520, 268); ctx.lineTo(640, 210); ctx.lineTo(640, 420); ctx.lineTo(0, 420); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = isFuji ? '#14191c' : '#09090d';
+      ctx.beginPath(); ctx.moveTo(0, 345); ctx.lineTo(185, 270); ctx.lineTo(340, 330); ctx.lineTo(510, 260); ctx.lineTo(640, 315); ctx.lineTo(640, 420); ctx.lineTo(0, 420); ctx.closePath(); ctx.fill();
+
+      // Rule of thirds
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1;
+      [w / 3, (w * 2) / 3].forEach(x => { ctx.beginPath(); ctx.moveTo(x, 42); ctx.lineTo(x, h - 54); ctx.stroke(); });
+      [42 + (h - 96) / 3, 42 + ((h - 96) * 2) / 3].forEach(y => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); });
+
+      // Live micro-histogram in bottom-right above OSD
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(508, 294, 114, 58);
+      ctx.fillStyle = isFuji ? 'rgba(251,191,36,0.72)' : 'rgba(255,255,255,0.72)';
+      for (let i = 0; i < 24; i++) {
+        const shift = (state.aperture - 2.8) * 0.4;
+        const barH = Math.max(4, Math.min(48, Math.exp(-Math.pow((i - 10 + shift) / 6.5, 2)) * 44 + (i % 3) * 3));
+        ctx.fillRect(514 + i * 4.4, 348 - barH, 3.2, barH);
+      }
+
+      // AF Box
+      ctx.strokeStyle = state.afLocked ? '#4ade80' : '#f8fafc'; ctx.lineWidth = 3;
+      const fx = 278, fy = 170, fw = 84, fh = 64, leg = 16;
+      ctx.beginPath();
+      ctx.moveTo(fx, fy + leg); ctx.lineTo(fx, fy); ctx.lineTo(fx + leg, fy);
+      ctx.moveTo(fx + fw - leg, fy); ctx.lineTo(fx + fw, fy); ctx.lineTo(fx + fw, fy + leg);
+      ctx.moveTo(fx, fy + fh - leg); ctx.lineTo(fx, fy + fh); ctx.lineTo(fx + leg, fy + fh);
+      ctx.moveTo(fx + fw - leg, fy + fh); ctx.lineTo(fx + fw, fy + fh); ctx.lineTo(fx + fw, fy + fh - leg);
+      ctx.stroke();
+
+      // OSD Bars
+      ctx.fillStyle = 'rgba(0,0,0,0.72)';
+      ctx.fillRect(0, 0, w, 40); ctx.fillRect(0, h - 54, w, 54);
+      ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left';
+      if (isFuji === 'xm5') {
+        ctx.fillStyle = '#38bdf8'; ctx.fillText('RA', 18, 27);
+        ctx.fillStyle = '#e5e7eb'; ctx.fillText('REALA ACE  •  6.2K VLOG', 56, 27);
+      } else if (isFuji) {
+        ctx.fillStyle = '#fbbf24'; ctx.fillText('CC', 18, 27);
+        ctx.fillStyle = '#e5e7eb'; ctx.fillText('CLASSIC CHROME  •  AF-S', 56, 27);
+      } else {
+        ctx.fillStyle = '#f3f4f6'; ctx.fillText('M   RAW   AF-S   AWB', 18, 27);
+      }
+      ctx.textAlign = 'right'; ctx.fillStyle = '#4ade80'; ctx.fillText('BAT 94%', w - 18, 27);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 24px monospace';
+      ctx.fillText(`1/250   F${state.aperture.toFixed(1)}   ISO${isFuji ? '320' : '400'}`, 20, h - 18);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fbbf24'; ctx.fillText(`[${state.shutterCount}]`, w - 20, h - 18);
+
+      if (state.capturedFlash > 0.01) {
+        ctx.fillStyle = `rgba(255,255,255,${state.capturedFlash})`; ctx.fillRect(0, 0, w, h);
+      }
+      tex.needsUpdate = true;
+    }
+
+    function updateAllLcds() {
+      updateTopLcd();
+      drawLiveView(dslrRearLcdCtx, dslrRearLcdTex, false);
+      drawLiveView(fujiRearLcdCtx, fujiRearLcdTex, true);
+      drawLiveView(xm5RearLcdCtx, xm5RearLcdTex, 'xm5');
+    }
+
+    // =========================================================================
+    // 4. SCENE, RENDERER, STUDIO TURNTABLE & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#07090d');
+    scene.fog = new THREE.FogExp2('#07090d', 0.042);
+
+    const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.32;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const envTex = createStudioEnvTexture();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromEquirectangular(envTex).texture;
+    envTex.dispose(); pmrem.dispose();
+
+    scene.add(new THREE.AmbientLight('#92a8cc', 0.34));
+
+    const keyLight = new THREE.DirectionalLight('#fff5e4', 2.55);
+    keyLight.position.set(5, 6.5, 6);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.radius = 4;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight('#a7c7ff', 0.98);
+    fillLight.position.set(-6, 2.5, 4);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight('#7dd3fc', 2.15);
+    rimLight.position.set(-3, 5, -6);
+    scene.add(rimLight);
+
+    const accentLight = new THREE.PointLight('#ef4444', 0.72, 6.5);
+    accentLight.position.set(1.8, 0.3, 2.9);
+    scene.add(accentLight);
+
+    // Precision Glossy Obsidian-Slate Turntable Plinth (supports true planar reflection underneath)
+    const turntableTex = createTurntableTexture();
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.4, 3.56, 0.12, 72),
+      new THREE.MeshPhysicalMaterial({
+        map: turntableTex,
+        roughness: 0.14,
+        metalness: 0.62,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        transparent: true,
+        opacity: 0.72
+      })
+    );
+    plinth.position.y = -1.70;
+    plinth.receiveShadow = true;
+    scene.add(plinth);
+
+    // Dark base backing disc beneath reflection depth
+    const underFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.52, 3.64, 0.08, 72),
+      new THREE.MeshStandardMaterial({ color: '#050609', roughness: 0.92, metalness: 0.1 })
+    );
+    underFloor.position.y = -3.35;
+    scene.add(underFloor);
+
+    // PROCEDURAL INSTANCING #1: 24 Machined Perimeter Bolts around the Turntable Bezel
+    const boltGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.028, 6);
+    const boltMat = new THREE.MeshStandardMaterial({ color: '#9ca3af', roughness: 0.22, metalness: 0.95 });
+    const plinthBolts = new THREE.InstancedMesh(boltGeo, boltMat, 24);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      dummy.position.set(Math.cos(a) * 3.3, -1.635, Math.sin(a) * 3.3);
+      dummy.rotation.set(0, a, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      plinthBolts.setMatrixAt(i, dummy.matrix);
+    }
+    plinthBolts.instanceMatrix.needsUpdate = true;
+    scene.add(plinthBolts);
+
+    // VOLUMETRIC LIGHT CONES (Custom Fresnel-attenuated GLSL Shader)
+    function createVolumetricCone(colorHex, topR, botR, height, opacityVal) {
+      const geo = new THREE.CylinderGeometry(topR, botR, height, 40, 1, true);
+      geo.translate(0, -height / 2, 0);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex) },
+          uOpacity: { value: opacityVal },
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormal = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          uniform float uTime;
+          varying vec2 vUv;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          void main() {
+            float fresnel = pow(abs(dot(vNormal, vViewDir)), 1.85);
+            float vertical = smoothstep(0.0, 0.55, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+            float shimmer = 0.88 + 0.12 * sin(uTime * 1.4 + vUv.y * 8.0);
+            float alpha = fresnel * vertical * uOpacity * shimmer;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      return new THREE.Mesh(geo, mat);
+    }
+
+    const volumetricGroup = new THREE.Group();
+    scene.add(volumetricGroup);
+
+    const keyBeam = createVolumetricCone('#ffe7c2', 0.45, 3.6, 8.6, 0.15);
+    keyBeam.position.set(5, 6.5, 6);
+    keyBeam.lookAt(0, -0.5, 0);
+    keyBeam.rotateX(-Math.PI / 2);
+    volumetricGroup.add(keyBeam);
+
+    const rimBeam = createVolumetricCone('#7dd3fc', 0.38, 3.2, 8.2, 0.13);
+    rimBeam.position.set(-3, 5, -6);
+    rimBeam.lookAt(0, -0.2, 0);
+    rimBeam.rotateX(-Math.PI / 2);
+    volumetricGroup.add(rimBeam);
+
+    // EMISSIVE BLOOM HELPER: Soft Radial Additive Halo Sprite
+    function createBloomSpriteTexture(innerColor, midColor) {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      g.addColorStop(0, innerColor);
+      g.addColorStop(0.28, midColor);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+    const bloomRedTex = createBloomSpriteTexture('rgba(255,210,210,0.95)', 'rgba(239,68,68,0.52)');
+    const bloomGreenTex = createBloomSpriteTexture('rgba(210,255,225,0.95)', 'rgba(34,197,94,0.45)');
+    const bloomWhiteTex = createBloomSpriteTexture('rgba(255,255,255,1.0)', 'rgba(255,244,214,0.55)');
+    const bloomCyanTex = createBloomSpriteTexture('rgba(220,248,255,0.95)', 'rgba(56,189,248,0.45)');
+
+    const plinthRing = new THREE.Mesh(
+      new THREE.TorusGeometry(3.42, 0.015, 12, 96),
+      new THREE.MeshStandardMaterial({ color: '#4b5563', roughness: 0.25, metalness: 0.92 })
+    );
+    plinthRing.rotation.x = Math.PI / 2;
+    plinthRing.position.y = -1.64;
+    scene.add(plinthRing);
+
+    const shadowDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 4.4),
+      new THREE.MeshBasicMaterial({ map: createShadowDiscTexture(), transparent: true, depthWrite: false })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.set(0, -1.63, 0.3);
+    scene.add(shadowDisc);
+
+    // PROCEDURAL INSTANCING #2: Instanced Floating Bokeh / Light-Beam Dust Orbs
+    const dustCount = 96;
+    const dustOrbGeo = new THREE.SphereGeometry(0.024, 8, 8);
+    const dustOrbMat = new THREE.MeshBasicMaterial({ color: '#dbeafe', transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+    const dustPoints = new THREE.InstancedMesh(dustOrbGeo, dustOrbMat, dustCount);
+    const dustSeeds = [];
+    for (let i = 0; i < dustCount; i++) {
+      const s = {
+        x: (Math.random() - 0.5) * 9.2,
+        y: (Math.random() - 0.25) * 4.8,
+        z: (Math.random() - 0.5) * 9.2,
+        scale: 0.4 + Math.random() * 1.15,
+        speed: 0.28 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2
+      };
+      dustSeeds.push(s);
+      dummy.position.set(s.x, s.y, s.z);
+      dummy.scale.setScalar(s.scale);
+      dummy.updateMatrix();
+      dustPoints.setMatrixAt(i, dummy.matrix);
+    }
+    dustPoints.instanceMatrix.needsUpdate = true;
+    scene.add(dustPoints);
+
+    // =========================================================================
+    // 5. SHARED PBR MATERIALS & MICRO-HARDWARE HELPERS
+    // =========================================================================
+    const leatherPBR = createLeatherPBR(3, 2, 5600);
+    const leatherFinePBR = createLeatherPBR(4, 2, 7200);
+    const knurlTex = createKnurlTexture(76);
+    const rubberKnurlTex = createKnurlTexture(46);
+    const brushedDarkTex = createBrushedMetalTexture(118, 56);
+    const brushedSilverTex = createBrushedMetalTexture(216, 40);
+    const fresnelTex = createFresnelFlashTexture();
+
+    const matBody = new THREE.MeshStandardMaterial({ color: '#1a1c21', roughness: 0.42, metalness: 0.42, bumpMap: brushedDarkTex, bumpScale: 0.008 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: '#cfd5dd', roughness: 0.24, metalness: 0.9, bumpMap: brushedSilverTex, bumpScale: 0.01 });
+    const matLeather = new THREE.MeshStandardMaterial({ color: '#1e2026', map: leatherPBR.map, bumpMap: leatherPBR.bumpMap, bumpScale: 0.036, roughnessMap: leatherPBR.roughnessMap, roughness: 0.92, metalness: 0.04 });
+    const matLeatherFine = new THREE.MeshStandardMaterial({ color: '#181a1f', map: leatherFinePBR.map, bumpMap: leatherFinePBR.bumpMap, bumpScale: 0.04, roughnessMap: leatherFinePBR.roughnessMap, roughness: 0.9, metalness: 0.03 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: '#121316', bumpMap: rubberKnurlTex, bumpScale: 0.05, roughness: 0.92, metalness: 0.02 });
+    const matRubberSmooth = new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.85, metalness: 0.02 });
+    const matChrome = new THREE.MeshStandardMaterial({ color: '#e2e6ec', roughness: 0.18, metalness: 0.97, bumpMap: brushedSilverTex, bumpScale: 0.005 });
+    const matDarkMetal = new THREE.MeshStandardMaterial({ color: '#242730', roughness: 0.28, metalness: 0.85, bumpMap: brushedDarkTex, bumpScale: 0.01 });
+    const matKnurlMetal = new THREE.MeshStandardMaterial({ color: '#2d313a', roughness: 0.32, metalness: 0.88, bumpMap: knurlTex, bumpScale: 0.048 });
+    const matKnurlSilver = new THREE.MeshStandardMaterial({ color: '#c4cbd4', roughness: 0.28, metalness: 0.94, bumpMap: knurlTex, bumpScale: 0.045 });
+    const matRedRing = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.22, metalness: 0.68, emissive: '#450a0a', emissiveIntensity: 0.32 });
+    const matGold = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.22, metalness: 0.98 });
+    const matSensor = new THREE.MeshStandardMaterial({ color: '#0891b2', emissive: '#083344', emissiveIntensity: 0.55, roughness: 0.06, metalness: 0.96 });
+    const matGlassOuter = new THREE.MeshPhysicalMaterial({ color: '#bbf7d0', roughness: 0.03, metalness: 0.06, transmission: 0.84, transparent: true, opacity: 0.56, reflectivity: 1.0, clearcoat: 1.0, clearcoatRoughness: 0.02 });
+    const matGlassMagenta = new THREE.MeshPhysicalMaterial({ color: '#e9d5ff', roughness: 0.04, metalness: 0.08, transparent: true, opacity: 0.42, clearcoat: 1.0 });
+    const matFujiGlass = new THREE.MeshPhysicalMaterial({ color: '#d1fae5', roughness: 0.03, metalness: 0.08, transmission: 0.82, transparent: true, opacity: 0.54, clearcoat: 1.0 });
+
+    // PROCEDURAL INSTANCING #3: Real 3D CNC-Machined Knurl Teeth around Lens Rings
+    const instancedKnurlGroups = [];
+    function addInstancedKnurlRing(parent, radius, zCenter, width, count, toothW = 0.024, toothH = 0.018, color = '#1b1d24') {
+      const geo = new THREE.BoxGeometry(toothW, toothH, width);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.72 });
+      const inst = new THREE.InstancedMesh(geo, mat, count);
+      const d = new THREE.Object3D();
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        d.position.set(Math.cos(a) * radius, Math.sin(a) * radius, zCenter);
+        d.rotation.set(0, 0, a + Math.PI / 2);
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        inst.setMatrixAt(i, d.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      parent.add(inst);
+      instancedKnurlGroups.push(inst);
+      return inst;
+    }
+
+    // Add Emissive Bloom Sprites around key optical/LED emitters
+    const bloomSprites = [];
+    function addBloomSprite(parent, tex, x, y, z, scale = 0.38, opacity = 0.35) {
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(x, y, z);
+      sp.scale.set(scale, scale, 1);
+      parent.add(sp);
+      bloomSprites.push(sp);
+      return sp;
+    }
+
+    const screwGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.016, 12);
+    const screwSlotGeo = new THREE.BoxGeometry(0.032, 0.008, 0.007);
+    function addScrew(parent, x, y, z, rx = 0, ry = 0, rz = 0, mat = matChrome) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z); g.rotation.set(rx, ry, rz);
+      g.add(new THREE.Mesh(screwGeo, mat));
+      const slot = new THREE.Mesh(screwSlotGeo, new THREE.MeshBasicMaterial({ color: '#111' }));
+      slot.position.y = 0.009; g.add(slot);
+      parent.add(g);
+    }
+
+    function addLabel(parent, txt, x, y, z, w = 0.24, h = 0.072, color = '#d1d5db') {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: createButtonLabelTexture(txt, color), transparent: true })
+      );
+      mesh.rotation.y = Math.PI;
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+    }
+
+    function createRoundedRectShape(w, h, r) {
+      const s = new THREE.Shape();
+      const x = -w / 2, y = -h / 2;
+      s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+      return s;
+    }
+
+    function createIrisBlades(parentGroup, count, radius, bladeW, bladeH, zPos) {
+      const blades = [];
+      const geo = new THREE.BoxGeometry(bladeW, bladeH, 0.018);
+      const mat = new THREE.MeshStandardMaterial({ color: '#0f1014', roughness: 0.62, metalness: 0.45 });
+      for (let i = 0; i < count; i++) {
+        const pivot = new THREE.Group();
+        const ang = (i / count) * Math.PI * 2;
+        pivot.position.set(Math.cos(ang) * radius, Math.sin(ang) * radius, zPos);
+        pivot.rotation.z = ang + Math.PI / 2;
+        const blade = new THREE.Mesh(geo, mat);
+        blade.position.set(-bladeW * 0.35, -bladeH * 0.42, 0);
+        pivot.add(blade);
+        parentGroup.add(pivot);
+        blades.push({ pivot, baseAng: ang + Math.PI / 2 });
+      }
+      return blades;
+    }
+
+    // =========================================================================
+    // 6. MODEL A: ULTRA-DETAILED AURA-X1 DSLR
+    // =========================================================================
+    function buildAuraDSLR() {
+      const matAfLamp = new THREE.MeshStandardMaterial({ color: '#7f1d1d', emissive: '#ef4444', emissiveIntensity: 0.18, roughness: 0.25 });
+      const matStatusLed = new THREE.MeshStandardMaterial({ color: '#14532d', emissive: '#22c55e', emissiveIntensity: 0.25 });
+      const matFlashBulb = new THREE.MeshStandardMaterial({ map: fresnelTex, color: '#eef2f6', emissive: '#fffbeb', emissiveIntensity: 0.0, roughness: 0.2 });
+
+      const root = new THREE.Group();
+      const chassisPivot = new THREE.Group();
+      root.add(chassisPivot);
+      const bodyGroup = new THREE.Group();
+      chassisPivot.add(bodyGroup);
+
+      // Core magnesium chassis
+      const mainBodyGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(3.15, 2.02, 0.24), {
+        depth: 1.12, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.08, bevelSegments: 6
+      });
+      mainBodyGeo.center();
+      const mainBodyMesh = new THREE.Mesh(mainBodyGeo, matBody);
+      mainBodyMesh.castShadow = true; mainBodyMesh.receiveShadow = true;
+      bodyGroup.add(mainBodyMesh);
+
+      const frontSkin = new THREE.Mesh(new THREE.BoxGeometry(2.86, 1.48, 0.06), matLeather);
+      frontSkin.position.set(0, -0.06, 0.64); bodyGroup.add(frontSkin);
+
+      // Ergonomic handgrip
+      const gripShape = new THREE.Shape();
+      gripShape.moveTo(-0.42, -0.46); gripShape.quadraticCurveTo(-0.48, 0.45, -0.1, 0.56);
+      gripShape.quadraticCurveTo(0.45, 0.64, 0.5, 0.02); gripShape.quadraticCurveTo(0.52, -0.58, -0.42, -0.46);
+      const gripGeo = new THREE.ExtrudeGeometry(gripShape, { depth: 1.94, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.07, bevelSegments: 6 });
+      gripGeo.center();
+      const gripMesh = new THREE.Mesh(gripGeo, matLeather);
+      gripMesh.rotation.x = Math.PI / 2; gripMesh.position.set(-1.14, -0.02, 0.72); gripMesh.castShadow = true;
+      bodyGroup.add(gripMesh);
+
+      const gripStripe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.85, 0.16), matRedRing);
+      gripStripe.position.set(-0.98, 0.25, 1.18); gripStripe.rotation.z = -0.16; bodyGroup.add(gripStripe);
+
+      // Front Command Dial recessed into grip top
+      const frontCmdDial = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.12, 36), matKnurlMetal);
+      frontCmdDial.rotation.x = Math.PI / 2; frontCmdDial.position.set(-1.14, 0.62, 1.06);
+      bodyGroup.add(frontCmdDial);
+
+      // Left Flank Rubber I/O Port Doors (MIC / HDMI / USB-C)
+      const portDoor1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.05, 0.62), matRubberSmooth);
+      portDoor1.position.set(1.66, -0.08, 0.04); bodyGroup.add(portDoor1);
+      const portSeam = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.015, 0.6), new THREE.MeshBasicMaterial({ color: '#050608' }));
+      portSeam.position.set(1.66, 0.02, 0.04); bodyGroup.add(portSeam);
+      const portTab = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.14), matDarkMetal);
+      portTab.position.set(1.67, -0.5, 0.2); bodyGroup.add(portTab);
+
+      // Right Flank SD Card Door Seam & Latch
+      const sdDoor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.18, 0.52), matLeather);
+      sdDoor.position.set(-1.66, -0.16, 0.02); bodyGroup.add(sdDoor);
+      const sdSeam = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.18, 0.018), new THREE.MeshBasicMaterial({ color: '#050608' }));
+      sdSeam.position.set(-1.66, -0.16, 0.28); bodyGroup.add(sdSeam);
+
+      // Precision Micro-Screws across chassis
+      [[-1.4, -0.94, 0.56], [1.4, -0.94, 0.56], [-1.4, -0.94, -0.56], [1.4, -0.94, -0.56]].forEach(([x,y,z]) => addScrew(bodyGroup, x, y, z, Math.PI / 2, 0, 0));
+      addScrew(bodyGroup, 1.66, 0.56, 0.34, 0, 0, Math.PI / 2);
+      addScrew(bodyGroup, 1.66, -0.78, -0.26, 0, 0, Math.PI / 2);
+      addScrew(bodyGroup, -1.66, 0.56, -0.34, 0, 0, Math.PI / 2);
+
+      // Baseplate + Tripod Socket + Battery Hatch Seam
+      const basePlate = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.09, 1.1), matDarkMetal);
+      basePlate.position.set(0, -1.08, 0.02); bodyGroup.add(basePlate);
+      const tripodMount = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.045, 24), matChrome);
+      tripodMount.position.set(0, -1.13, 0.02); bodyGroup.add(tripodMount);
+      const tripodThread = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), new THREE.MeshBasicMaterial({ color: '#050608' }));
+      tripodThread.position.set(0, -1.135, 0.02); bodyGroup.add(tripodThread);
+      const batDoor = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.02, 0.68), matBody);
+      batDoor.position.set(-0.98, -1.125, 0.04); bodyGroup.add(batDoor);
+
+      // Front Controls: AF lamp, IR window, DOF preview, Lens Release
+      const afLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.06, 20), matAfLamp);
+      afLamp.rotation.x = Math.PI / 2; afLamp.position.set(-0.76, 0.56, 0.66); bodyGroup.add(afLamp);
+      const irWin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.05), new THREE.MeshStandardMaterial({ color: '#1c0b14', roughness: 0.1, metalness: 0.85 }));
+      irWin.position.set(-0.88, 0.12, 0.68); bodyGroup.add(irWin);
+      const dofBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.08, 20), matDarkMetal);
+      dofBtn.rotation.x = Math.PI / 2; dofBtn.position.set(-0.82, -0.58, 0.66); bodyGroup.add(dofBtn);
+
+      const releaseBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.11, 24), matChrome);
+      releaseBtn.rotation.x = Math.PI / 2; releaseBtn.position.set(0.95, -0.28, 0.66); bodyGroup.add(releaseBtn);
+      const releaseGuard = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 12, 24), matDarkMetal);
+      releaseGuard.position.set(0.95, -0.28, 0.66); bodyGroup.add(releaseGuard);
+
+      // Strap lugs & swinging rings
+      const strapRings = [];
+      [-1.66, 1.66].forEach((xPos) => {
+        const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.14, 16), matChrome);
+        lug.rotation.z = Math.PI / 2; lug.position.set(xPos, 0.62, 0.05); bodyGroup.add(lug);
+        const ringPivot = new THREE.Group();
+        ringPivot.position.set(xPos > 0 ? xPos + 0.07 : xPos - 0.07, 0.62, 0.05);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 10, 24), matChrome);
+        ring.position.y = -0.11; ring.rotation.y = Math.PI / 2; ringPivot.add(ring);
+        bodyGroup.add(ringPivot); strapRings.push(ringPivot);
+      });
+
+      // Mirror Box, Sensor & Bayonet Flange Screws
+      const mirrorBox = new THREE.Group();
+      mirrorBox.position.set(0.12, -0.02, 0.62); bodyGroup.add(mirrorBox);
+      const mountFlange = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.095, 16, 64), matChrome);
+      mountFlange.position.z = 0.08; mirrorBox.add(mountFlange);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        addScrew(mirrorBox, Math.cos(a) * 0.84, Math.sin(a) * 0.84, 0.175, Math.PI / 2, 0, 0, matDarkMetal);
+      }
+      const chamberBg = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.24, 32), new THREE.MeshStandardMaterial({ color: '#050608', roughness: 0.92 }));
+      chamberBg.rotation.x = Math.PI / 2; chamberBg.position.z = -0.03; mirrorBox.add(chamberBg);
+      const sensorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.62), matSensor);
+      sensorMesh.position.z = 0.095; mirrorBox.add(sensorMesh);
+      for (let i = 0; i < 8; i++) {
+        const ang = -Math.PI * 0.75 + (i / 7) * Math.PI * 0.52;
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.04, 10), matGold);
+        pin.rotation.x = Math.PI / 2; pin.position.set(Math.cos(ang) * 0.75, Math.sin(ang) * 0.75, 0.13); mirrorBox.add(pin);
+      }
+
+      // Pentaprism, Hot Shoe TTL Pins, Speaker Grille & Scissor-Arm Pop-up Flash
+      const prismGroup = new THREE.Group(); chassisPivot.add(prismGroup);
+      const prismShape = new THREE.Shape();
+      prismShape.moveTo(-0.76, 0); prismShape.lineTo(-0.48, 0.64); prismShape.lineTo(0.48, 0.64); prismShape.lineTo(0.76, 0); prismShape.closePath();
+      const prismGeo = new THREE.ExtrudeGeometry(prismShape, { depth: 1.04, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 5 });
+      prismGeo.center();
+      const prismMesh = new THREE.Mesh(prismGeo, matBody);
+      prismMesh.position.set(0.12, 1.32, 0.06); prismMesh.castShadow = true; prismGroup.add(prismMesh);
+      const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.23), new THREE.MeshBasicMaterial({ map: createTextBadgeTexture('AURA'), transparent: true }));
+      badge.position.set(0.12, 1.24, 0.665); prismGroup.add(badge);
+
+      // Machined Hot Shoe with 5 TTL Electronic Pins
+      const hotShoeBase = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.56), matChrome);
+      hotShoeBase.position.set(0.12, 1.72, -0.02); prismGroup.add(hotShoeBase);
+      [-0.24, 0.24].forEach(dx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.54), matChrome);
+        rail.position.set(0.12 + dx, 1.76, -0.02); prismGroup.add(rail);
+      });
+      [[0, -0.02, 0.04], [-0.09, 0.08, 0.02], [0.09, 0.08, 0.02], [-0.09, -0.1, 0.02], [0.09, -0.1, 0.02]].forEach(([px, pz, r]) => {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.04, 14), matGold);
+        pin.position.set(0.12 + px, 1.755, pz); prismGroup.add(pin);
+      });
+
+      // Pop-up flash with scissor linkage arms + Fresnel diffuser lens
+      const flashPivot = new THREE.Group();
+      flashPivot.position.set(0.12, 1.56, 0.34); prismGroup.add(flashPivot);
+      const flashCap = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.48), matBody);
+      flashCap.position.set(0, 0.08, 0.18); flashPivot.add(flashCap);
+      const flashArmL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, 0.06), matChrome);
+      flashArmL.position.set(-0.34, -0.04, 0.08); flashArmL.rotation.x = 0.22; flashPivot.add(flashArmL);
+      const flashArmR = flashArmL.clone(); flashArmR.position.x = 0.34; flashPivot.add(flashArmR);
+      const flashCrossL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.28, 0.05), matDarkMetal);
+      flashCrossL.position.set(-0.34, -0.04, 0.12); flashCrossL.rotation.x = -0.35; flashPivot.add(flashCrossL);
+      const flashCrossR = flashCrossL.clone(); flashCrossR.position.x = 0.34; flashPivot.add(flashCrossR);
+      const flashBulb = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.05), matFlashBulb);
+      flashBulb.position.set(0, -0.02, 0.36); flashPivot.add(flashBulb);
+
+      // Top Deck
+      const topDeckGroup = new THREE.Group(); chassisPivot.add(topDeckGroup);
+      // Speaker pinhole grille
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 4; c++) {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.02, 8), new THREE.MeshBasicMaterial({ color: '#050608' }));
+          hole.position.set(0.72 + c * 0.055, 1.11, 0.4 + r * 0.055);
+          topDeckGroup.add(hole);
+        }
+      }
+
+      const modeDialGroup = new THREE.Group();
+      modeDialGroup.position.set(1.06, 1.18, 0.06); topDeckGroup.add(modeDialGroup);
+      const modeSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.24, 56), matKnurlMetal);
+      modeSkirt.castShadow = true; modeDialGroup.add(modeSkirt);
+      const modeTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.31, 0.31, 0.02, 56),
+        new THREE.MeshStandardMaterial({ map: createDialTopTexture(['M','S','A','P','AUTO','C1','C2','SCN','MOV'], '#1b1d22', '#f3f4f6', { AUTO: '#4ade80', MOV: '#f87171' }), roughness: 0.36, metalness: 0.55 })
+      );
+      modeTop.position.y = 0.12; modeDialGroup.add(modeTop);
+      const modePin = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.05, 24), matChrome);
+      modePin.position.y = 0.135; modeDialGroup.add(modePin);
+
+      const topLcdFrame = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.38), matDarkMetal);
+      topLcdFrame.position.set(-0.88, 1.09, 0.02); topDeckGroup.add(topLcdFrame);
+      const topLcdScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.3), new THREE.MeshBasicMaterial({ map: topLcdTex }));
+      topLcdScreen.rotation.x = -Math.PI / 2; topLcdScreen.position.set(-0.88, 1.12, 0.02); topDeckGroup.add(topLcdScreen);
+      const topLcdGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.32), new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.1, roughness: 0.04, clearcoat: 1 }));
+      topLcdGlass.rotation.x = -Math.PI / 2; topLcdGlass.position.set(-0.88, 1.126, 0.02); topDeckGroup.add(topLcdGlass);
+
+      const shutterBase = new THREE.Group();
+      shutterBase.position.set(-1.14, 0.96, 0.94); shutterBase.rotation.x = 0.55; topDeckGroup.add(shutterBase);
+      shutterBase.add(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.23, 0.09, 32), matDarkMetal));
+      const shutterButton = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.12, 32), matChrome);
+      shutterButton.position.y = 0.055; shutterBase.add(shutterButton);
+
+      const recBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.07, 20), matRedRing);
+      recBtn.position.set(-0.78, 1.13, 0.42); topDeckGroup.add(recBtn);
+      const isoDial = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.16, 40), matKnurlMetal);
+      isoDial.position.set(-1.26, 1.14, -0.18); topDeckGroup.add(isoDial);
+
+      // Rear Panel: Eyecup + Diopter Wheel + Labeled Buttons + Articulating LCD
+      const rearGroup = new THREE.Group(); chassisPivot.add(rearGroup);
+      const eyecup = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.52, 0.24), matRubberSmooth);
+      eyecup.position.set(0.12, 1.14, -0.66); rearGroup.add(eyecup);
+      const evfGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.32), new THREE.MeshPhysicalMaterial({ color: '#0f172a', roughness: 0.06, metalness: 0.9, clearcoat: 1 }));
+      evfGlass.rotation.y = Math.PI; evfGlass.position.set(0.12, 1.14, -0.785); rearGroup.add(evfGlass);
+      const diopterWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 20), matKnurlMetal);
+      diopterWheel.rotation.x = Math.PI / 2; diopterWheel.position.set(-0.28, 1.16, -0.64); rearGroup.add(diopterWheel);
+
+      // Sculpted rubber rear thumb rest
+      const thumbRest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.12), matRubberSmooth);
+      thumbRest.position.set(-1.12, 0.72, -0.66); rearGroup.add(thumbRest);
+
+      const lcdPivot = new THREE.Group();
+      lcdPivot.position.set(1.32, -0.12, -0.64); rearGroup.add(lcdPivot);
+      const lcdTilt = new THREE.Group(); lcdPivot.add(lcdTilt);
+      const lcdHousing = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.24, 0.09), matDarkMetal);
+      lcdHousing.position.set(-0.92, 0, -0.04); lcdHousing.castShadow = true; lcdTilt.add(lcdHousing);
+      const rearLcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.06), new THREE.MeshBasicMaterial({ map: dslrRearLcdTex }));
+      rearLcdMesh.rotation.y = Math.PI; rearLcdMesh.position.set(-0.92, 0, -0.092); lcdTilt.add(rearLcdMesh);
+
+      const dpad = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.27, 0.08, 36), matKnurlMetal);
+      dpad.rotation.x = Math.PI / 2; dpad.position.set(-0.98, -0.26, -0.65); rearGroup.add(dpad);
+      const dpadCenter = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.11, 24), matBody);
+      dpadCenter.rotation.x = Math.PI / 2; dpadCenter.position.set(-0.98, -0.26, -0.66); rearGroup.add(dpadCenter);
+
+      [
+        [-0.98, 0.42, 'Q'], [-1.32, 0.42, 'MENU'], [-0.98, 0.14, 'INFO'],
+        [-0.64, -0.68, 'PLAY'], [-1.32, -0.68, 'DEL']
+      ].forEach(([bx, by, lbl]) => {
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.08, 20), matDarkMetal);
+        btn.rotation.x = Math.PI / 2; btn.position.set(bx, by, -0.65); rearGroup.add(btn);
+        addLabel(rearGroup, lbl, bx, by + 0.105, -0.665, 0.2, 0.062);
+      });
+      const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), matStatusLed);
+      statusLed.position.set(-1.32, -0.36, -0.66); rearGroup.add(statusLed);
+
+      // 50mm f/1.4 Pro Lens with Distance Scale, Concentric Baffles & Front Bezel Text
+      const lensGroup = new THREE.Group();
+      lensGroup.position.set(0.12, -0.02, 0.7); chassisPivot.add(lensGroup);
+
+      const lensMountPart = new THREE.Group();
+      const lensBarrelPart = new THREE.Group();
+      const lensFocusPart = new THREE.Group();
+      const lensAperturePart = new THREE.Group();
+      const lensOpticsPart = new THREE.Group();
+      const hoodGroup = new THREE.Group();
+      lensGroup.add(lensMountPart, lensBarrelPart, lensFocusPart, lensAperturePart, lensOpticsPart, hoodGroup);
+
+      const lensMount = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.88, 0.22, 64), matChrome);
+      lensMount.rotation.x = Math.PI / 2; lensMount.position.z = 0.08; lensMountPart.add(lensMount);
+      const alignDot = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), matRedRing);
+      alignDot.position.set(0, 0.89, 0.14); lensMountPart.add(alignDot);
+
+      const barrelRear = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.88, 0.54, 64), matDarkMetal);
+      barrelRear.rotation.x = Math.PI / 2; barrelRear.position.z = 0.44; barrelRear.castShadow = true; lensBarrelPart.add(barrelRear);
+
+      // Distance Scale Window with Glass Cover
+      const distWindow = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.935, 0.935, 0.22, 32, 1, true, -0.5, 1.0),
+        new THREE.MeshBasicMaterial({ map: createDistanceScaleTexture() })
+      );
+      distWindow.rotation.x = Math.PI / 2; distWindow.rotation.y = Math.PI / 2; distWindow.position.z = 0.56;
+      lensBarrelPart.add(distWindow);
+      const distGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.942, 0.942, 0.23, 32, 1, true, -0.51, 1.02),
+        new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, roughness: 0.05, clearcoat: 1 })
+      );
+      distGlass.rotation.x = Math.PI / 2; distGlass.rotation.y = Math.PI / 2; distGlass.position.z = 0.56;
+      lensBarrelPart.add(distGlass);
+
+      const lensTextBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.945, 0.945, 0.24, 64, 1, true),
+        new THREE.MeshStandardMaterial({ map: createLensBandTexture('AURA  50mm  1:1.4  DG  HSM  •  Ø67  •  ASPHERICAL', '#f59e0b', 'PRO'), roughness: 0.42, metalness: 0.45 })
+      );
+      lensTextBand.rotation.x = Math.PI / 2; lensTextBand.rotation.z = -Math.PI / 2; lensTextBand.position.z = 1.44; lensBarrelPart.add(lensTextBand);
+
+      // Dual AF/MF + IS ON/OFF Toggle Switches
+      const switchBox = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 0.3), matBody);
+      switchBox.position.set(0.9, 0.04, 0.46); lensBarrelPart.add(switchBox);
+      [0.14, -0.06].forEach(sy => {
+        const tab = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.08), matChrome);
+        tab.position.set(0.92, sy, 0.46); lensBarrelPart.add(tab);
+      });
+
+      const focusRing = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 0.62, 64), matRubber);
+      focusRing.rotation.x = Math.PI / 2; focusRing.position.z = 1.02; focusRing.castShadow = true; lensFocusPart.add(focusRing);
+      const redRing = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.032, 14, 64), matRedRing);
+      redRing.position.z = 1.62; lensFocusPart.add(redRing);
+      const frontRim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.085, 16, 64), matDarkMetal);
+      frontRim.position.z = 1.72; lensFocusPart.add(frontRim);
+
+      // Concentric anti-reflection baffle rings inside front rim
+      for (let i = 0; i < 4; i++) {
+        const baffle = new THREE.Mesh(new THREE.TorusGeometry(0.8 - i * 0.035, 0.012, 8, 64), new THREE.MeshStandardMaterial({ color: '#0b0c10', roughness: 0.92 }));
+        baffle.position.z = 1.68 - i * 0.06; lensBarrelPart.add(baffle);
+      }
+
+      // Forward-facing printed lens bezel ring
+      const frontBezel = new THREE.Mesh(
+        new THREE.RingGeometry(0.64, 0.85, 64),
+        new THREE.MeshBasicMaterial({ map: createFrontBezelTexture('AURA 50mm 1:1.4 DG HSM', 'Ø67mm  ASPHERICAL'), transparent: true })
+      );
+      frontBezel.position.z = 1.725; lensFocusPart.add(frontBezel);
+
+      const innerTube = new THREE.Mesh(new THREE.CylinderGeometry(0.79, 0.72, 1.56, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#050608', side: THREE.BackSide, roughness: 0.94 }));
+      innerTube.rotation.x = Math.PI / 2; innerTube.position.z = 0.92; lensBarrelPart.add(innerTube);
+
+      const apertureBlades = createIrisBlades(lensAperturePart, 9, 0.66, 0.46, 0.34, 1.02);
+
+      // Multi-coated optical meniscus elements (emerald + magenta anti-reflective glints)
+      const frontLensGlass = new THREE.Mesh(new THREE.SphereGeometry(1.12, 48, 32, 0, Math.PI * 2, 0, 0.68), matGlassOuter);
+      frontLensGlass.rotation.x = Math.PI / 2; frontLensGlass.position.z = 0.62; lensOpticsPart.add(frontLensGlass);
+      const midLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.82, 40, 24, 0, Math.PI * 2, 0, 0.72), matGlassMagenta);
+      midLensGlass.rotation.x = -Math.PI / 2; midLensGlass.position.z = 1.98; lensOpticsPart.add(midLensGlass);
+      const rearLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.68, 32, 20, 0, Math.PI * 2, 0, 0.78), matGlassMagenta);
+      rearLensGlass.rotation.x = Math.PI / 2; rearLensGlass.position.z = 0.04; lensOpticsPart.add(rearLensGlass);
+      const glint = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshBasicMaterial({ color: '#10b981', transparent: true, opacity: 0.14 }));
+      glint.position.z = 1.38; lensOpticsPart.add(glint);
+
+      const hoodBase = new THREE.Mesh(new THREE.CylinderGeometry(0.99, 0.96, 0.24, 64, 1, true), new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }));
+      hoodBase.rotation.x = Math.PI / 2; hoodBase.position.z = 1.84; hoodGroup.add(hoodBase);
+      [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((ang, idx) => {
+        const span = idx % 2 === 0 ? 1.04 : 0.72;
+        const height = idx % 2 === 0 ? 0.54 : 0.36;
+        const petal = new THREE.Mesh(new THREE.CylinderGeometry(1.09, 0.99, height, 24, 1, true, ang - span / 2, span), new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.58, metalness: 0.3, side: THREE.DoubleSide }));
+        petal.rotation.x = Math.PI / 2; petal.position.z = 1.96 + height / 2; hoodGroup.add(petal);
+      });
+
+      return {
+        key: 'dslr', title: 'AURA-X1 DSLR', subtitle: '50mm f/1.4 • Three.js + GSAP',
+        lcdLabel: 'Flip LCD', apertureLabel: 'Aperture Iris (9 Blades)',
+        root, chassisPivot, prismGroup, topDeckGroup, rearGroup,
+        flashPivot, lcdPivot, lcdTilt, shutterButton, shutterRestY: 0.055,
+        lensGroup, lensBaseZ: 0.7,
+        lensMountPart, lensBarrelPart, lensFocusPart, lensAperturePart, lensOpticsPart, hoodGroup,
+        focusRing, midLensGlass, midLensBaseZ: 1.88,
+        apertureBlades, strapRings, matAfLamp, matStatusLed, matFlashBulb,
+        flashOpenAngle: -0.92,
+        explodeOffsets: { prismY: 0.78, topY: 0.52, rearZ: -0.78, mZ: 0.55, bZ: 1.15, aZ: 1.75, fZ: 2.25, oZ: 2.75, hZ: 3.35 },
+        lcdMode: 'flip',
+        rearLook: { theta: 2.95, phi: 1.32, radius: 6.1, look: [0.0, 0.1, -0.4] }
+      };
+    }
+
+    // =========================================================================
+    // 7. MODEL B: ULTRA-DETAILED FUJIFILM X-T30 II (SILVER & BLACK + XF 35mm f/1.4 R)
+    // =========================================================================
+    function buildFujifilmXT30II() {
+      const matAfLamp = new THREE.MeshStandardMaterial({ color: '#6b7280', emissive: '#f59e0b', emissiveIntensity: 0.14, roughness: 0.25 });
+      const matStatusLed = new THREE.MeshStandardMaterial({ color: '#14532d', emissive: '#22c55e', emissiveIntensity: 0.28 });
+      const matFlashBulb = new THREE.MeshStandardMaterial({ map: fresnelTex, color: '#f3f4f6', emissive: '#fffbeb', emissiveIntensity: 0.0, roughness: 0.18 });
+
+      const root = new THREE.Group();
+      const chassisPivot = new THREE.Group();
+      root.add(chassisPivot);
+      const bodyGroup = new THREE.Group();
+      chassisPivot.add(bodyGroup);
+
+      // Pebbled black leatherette mid-body
+      const midGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(2.96, 1.32, 0.16), {
+        depth: 0.74, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 5
+      });
+      midGeo.center();
+      const midBody = new THREE.Mesh(midGeo, matLeatherFine);
+      midBody.position.set(0, -0.04, 0.0); midBody.castShadow = true; midBody.receiveShadow = true; bodyGroup.add(midBody);
+
+      // Brushed Silver Top Deck Plate + crisp chamfered chrome trim line
+      const topPlateGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(3.0, 0.86, 0.16), {
+        depth: 0.34, bevelEnabled: true, bevelThickness: 0.042, bevelSize: 0.04, bevelSegments: 5
+      });
+      topPlateGeo.center();
+      const topPlate = new THREE.Mesh(topPlateGeo, matSilver);
+      topPlate.rotation.x = Math.PI / 2; topPlate.position.set(0, 0.8, 0.0); topPlate.castShadow = true; topPlate.receiveShadow = true; bodyGroup.add(topPlate);
+
+      // Brushed Silver Bottom Plate + Battery/SD Door seam & lock latch
+      const botPlateGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(3.0, 0.86, 0.16), {
+        depth: 0.18, bevelEnabled: true, bevelThickness: 0.036, bevelSize: 0.035, bevelSegments: 5
+      });
+      botPlateGeo.center();
+      const botPlate = new THREE.Mesh(botPlateGeo, matSilver);
+      botPlate.rotation.x = Math.PI / 2; botPlate.position.set(0, -0.82, 0.0); botPlate.castShadow = true; bodyGroup.add(botPlate);
+      const batDoor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.02, 0.62), matDarkMetal);
+      batDoor.position.set(-0.92, -0.942, 0.02); bodyGroup.add(batDoor);
+      const batLatch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.18), matChrome);
+      batLatch.position.set(-0.56, -0.945, 0.02); bodyGroup.add(batLatch);
+
+      const tripodMount = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 24), matChrome);
+      tripodMount.position.set(0, -0.94, 0.02); bodyGroup.add(tripodMount);
+      const tripodThread = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), new THREE.MeshBasicMaterial({ color: '#050608' }));
+      tripodThread.position.set(0, -0.945, 0.02); bodyGroup.add(tripodThread);
+
+      // Side Rubber I/O Port Door Seam (USB-C / Micro HDMI / 2.5mm Mic)
+      const ioDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.92, 0.48), matRubberSmooth);
+      ioDoor.position.set(1.53, -0.08, 0.02); bodyGroup.add(ioDoor);
+      const ioSeam = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.9, 0.015), new THREE.MeshBasicMaterial({ color: '#050608' }));
+      ioSeam.position.set(1.53, -0.08, 0.24); bodyGroup.add(ioSeam);
+
+      // Tiny chassis micro-screws
+      [[-1.34, 0.8, 0.46], [1.34, 0.8, 0.46], [-1.34, -0.82, 0.46], [1.34, -0.82, 0.46]].forEach(([x,y,z]) => addScrew(bodyGroup, x, y, z, Math.PI / 2, 0, 0, matChrome));
+      addScrew(bodyGroup, 1.54, 0.46, 0.26, 0, 0, Math.PI / 2);
+      addScrew(bodyGroup, -1.54, 0.46, 0.26, 0, 0, Math.PI / 2);
+
+      // Minimal sculpted ergonomic front grip bump
+      const gripShape = new THREE.Shape();
+      gripShape.moveTo(-0.28, -0.26); gripShape.quadraticCurveTo(-0.32, 0.18, -0.05, 0.28);
+      gripShape.quadraticCurveTo(0.24, 0.3, 0.28, -0.02); gripShape.quadraticCurveTo(0.28, -0.28, -0.28, -0.26);
+      const gripGeo = new THREE.ExtrudeGeometry(gripShape, { depth: 1.32, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 5 });
+      gripGeo.center();
+      const gripMesh = new THREE.Mesh(gripGeo, matLeatherFine);
+      gripMesh.rotation.x = Math.PI / 2; gripMesh.position.set(-1.12, -0.04, 0.48); gripMesh.castShadow = true; bodyGroup.add(gripMesh);
+
+      const frontDial = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.1, 36), matKnurlMetal);
+      frontDial.position.set(-1.1, 0.56, 0.48); frontDial.rotation.x = Math.PI / 2; bodyGroup.add(frontDial);
+
+      // S / C / M Focus Mode Selector lever
+      const focusLeverBase = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.07, 20), matSilver);
+      focusLeverBase.rotation.x = Math.PI / 2; focusLeverBase.position.set(1.06, -0.46, 0.44); bodyGroup.add(focusLeverBase);
+      const focusLeverTab = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.06), matDarkMetal);
+      focusLeverTab.position.set(1.06, -0.38, 0.48); focusLeverTab.rotation.z = -0.32; bodyGroup.add(focusLeverTab);
+
+      const afLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.05, 18), matAfLamp);
+      afLamp.rotation.x = Math.PI / 2; afLamp.position.set(-0.78, 0.48, 0.44); bodyGroup.add(afLamp);
+      const releaseBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.09, 24), matSilver);
+      releaseBtn.rotation.x = Math.PI / 2; releaseBtn.position.set(-0.88, -0.46, 0.44); bodyGroup.add(releaseBtn);
+
+      const modelBadge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.56, 0.14),
+        new THREE.MeshBasicMaterial({ map: createTextBadgeTexture('X-T30 II', '#1e293b', '700 58px Inter, sans-serif', 420, 100), transparent: true })
+      );
+      modelBadge.position.set(1.02, 0.78, 0.475); bodyGroup.add(modelBadge);
+
+      // Strap lugs & rings
+      const strapRings = [];
+      [-1.56, 1.56].forEach((xPos) => {
+        const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 16), matChrome);
+        lug.rotation.z = Math.PI / 2; lug.position.set(xPos, 0.56, 0.02); bodyGroup.add(lug);
+        const ringPivot = new THREE.Group();
+        ringPivot.position.set(xPos > 0 ? xPos + 0.06 : xPos - 0.06, 0.56, 0.02);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.016, 10, 24), matChrome);
+        ring.position.y = -0.1; ring.rotation.y = Math.PI / 2; ringPivot.add(ring);
+        bodyGroup.add(ringPivot); strapRings.push(ringPivot);
+      });
+
+      // X-Mount Flange, 4 Screws & APS-C Sensor
+      const mirrorBox = new THREE.Group();
+      mirrorBox.position.set(0.06, -0.04, 0.4); bodyGroup.add(mirrorBox);
+      const mountFlange = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.082, 16, 64), matChrome);
+      mountFlange.position.z = 0.07; mirrorBox.add(mountFlange);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        addScrew(mirrorBox, Math.cos(a) * 0.76, Math.sin(a) * 0.76, 0.155, Math.PI / 2, 0, 0, matDarkMetal);
+      }
+      const chamberBg = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.22, 32), new THREE.MeshStandardMaterial({ color: '#050608', roughness: 0.92 }));
+      chamberBg.rotation.x = Math.PI / 2; chamberBg.position.z = -0.04; mirrorBox.add(chamberBg);
+      const sensorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.52), matSensor);
+      sensorMesh.position.z = 0.08; mirrorBox.add(sensorMesh);
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI * 0.78 + (i / 9) * Math.PI * 0.56;
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 10), matGold);
+        pin.rotation.x = Math.PI / 2; pin.position.set(Math.cos(ang) * 0.68, Math.sin(ang) * 0.68, 0.11); mirrorBox.add(pin);
+      }
+
+      // Silver Retro EVF Hump + Scissor-Arm Pop-up Flash
+      const prismGroup = new THREE.Group(); chassisPivot.add(prismGroup);
+      const prismShape = new THREE.Shape();
+      prismShape.moveTo(-0.72, 0); prismShape.lineTo(-0.56, 0.44); prismShape.lineTo(-0.36, 0.56);
+      prismShape.lineTo(0.36, 0.56); prismShape.lineTo(0.56, 0.44); prismShape.lineTo(0.72, 0); prismShape.closePath();
+      const prismGeo = new THREE.ExtrudeGeometry(prismShape, { depth: 0.8, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.045, bevelSegments: 5 });
+      prismGeo.center();
+      const prismMesh = new THREE.Mesh(prismGeo, matSilver);
+      prismMesh.position.set(0.06, 1.24, -0.02); prismMesh.castShadow = true; prismGroup.add(prismMesh);
+
+      const fujiLogo = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.86, 0.16),
+        new THREE.MeshBasicMaterial({ map: createTextBadgeTexture('FUJIFILM', '#18181b', '700 66px Inter, sans-serif', 540, 100), transparent: true })
+      );
+      fujiLogo.position.set(0.06, 1.24, 0.435); prismGroup.add(fujiLogo);
+
+      const hotShoe = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 0.48), matChrome);
+      hotShoe.position.set(0.06, 1.56, -0.06); prismGroup.add(hotShoe);
+      [-0.21, 0.21].forEach(dx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 0.46), matChrome);
+        rail.position.set(0.06 + dx, 1.59, -0.06); prismGroup.add(rail);
+      });
+      [[0, -0.06, 0.036], [-0.08, 0.03, 0.018], [0.08, 0.03, 0.018]].forEach(([px, pz, r]) => {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 14), matGold);
+        pin.position.set(0.06 + px, 1.59, pz); prismGroup.add(pin);
+      });
+
+      const flashPivot = new THREE.Group();
+      flashPivot.position.set(0.06, 1.44, 0.22); prismGroup.add(flashPivot);
+      const flashCap = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.11, 0.36), matSilver);
+      flashCap.position.set(0, 0.07, 0.14); flashPivot.add(flashCap);
+      const flashArmL = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.28, 0.05), matChrome);
+      flashArmL.position.set(-0.28, -0.03, 0.05); flashArmL.rotation.x = 0.25; flashPivot.add(flashArmL);
+      const flashArmR = flashArmL.clone(); flashArmR.position.x = 0.28; flashPivot.add(flashArmR);
+      const flashCrossL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.25, 0.045), matDarkMetal);
+      flashCrossL.position.set(-0.28, -0.03, 0.1); flashCrossL.rotation.x = -0.35; flashPivot.add(flashCrossL);
+      const flashCrossR = flashCrossL.clone(); flashCrossR.position.x = 0.28; flashPivot.add(flashCrossR);
+      const flashBulb = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.05), matFlashBulb);
+      flashBulb.position.set(0, -0.02, 0.28); flashPivot.add(flashBulb);
+
+      // Signature Top Plate Dials
+      const topDeckGroup = new THREE.Group(); chassisPivot.add(topDeckGroup);
+      const driveDialGroup = new THREE.Group(); driveDialGroup.position.set(1.06, 1.07, -0.02); topDeckGroup.add(driveDialGroup);
+      driveDialGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.19, 56), matKnurlMetal));
+      const driveTop = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 56), new THREE.MeshStandardMaterial({ map: createDialTopTexture(['S','CL','CH','BKT','MOV','ADV','PAN'], '#181a1f', '#f3f4f6', { MOV: '#f87171' }), roughness: 0.36, metalness: 0.55 }));
+      driveTop.position.y = 0.1; driveDialGroup.add(driveTop);
+
+      const ssDialGroup = new THREE.Group(); ssDialGroup.position.set(-0.78, 1.09, -0.04); topDeckGroup.add(ssDialGroup);
+      ssDialGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.22, 56), matKnurlMetal));
+      const ssTop = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.02, 56), new THREE.MeshStandardMaterial({ map: createDialTopTexture(['A','4000','2000','1000','500','250','125','60','T','B'], '#181a1f', '#f3f4f6', { A: '#f87171', B: '#fbbf24' }), roughness: 0.34, metalness: 0.55 }));
+      ssTop.position.y = 0.115; ssDialGroup.add(ssTop);
+
+      const expDialGroup = new THREE.Group(); expDialGroup.position.set(-1.32, 1.07, -0.08); topDeckGroup.add(expDialGroup);
+      expDialGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.19, 48), matKnurlMetal));
+      const expTop = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 48), new THREE.MeshStandardMaterial({ map: createDialTopTexture(['0','+1','+2','+3','C','-3','-2','-1'], '#181a1f', '#f3f4f6', { C: '#f87171' }), roughness: 0.36, metalness: 0.55 }));
+      expTop.position.y = 0.1; expDialGroup.add(expTop);
+
+      // Classic Threaded Shutter Release + Concave Crimson Soft-Release Button with Lathe Ring
+      const shutterBase = new THREE.Group(); shutterBase.position.set(-1.02, 1.02, 0.26); topDeckGroup.add(shutterBase);
+      shutterBase.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.08, 36), matKnurlSilver));
+      const shutterButton = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.105, 0.1, 36), matRedRing);
+      shutterButton.position.y = 0.075; shutterBase.add(shutterButton);
+      const softRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.008, 8, 32), matChrome);
+      softRing.rotation.x = Math.PI / 2; softRing.position.y = 0.052; shutterButton.add(softRing);
+
+      const autoLever = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.18), matChrome);
+      autoLever.position.set(-0.56, 1.04, 0.16); topDeckGroup.add(autoLever);
+
+      // Rear Panel: Eyecup + Diopter + Rear Command Dial + Tilting LCD + Focus Joystick + Legends
+      const rearGroup = new THREE.Group(); chassisPivot.add(rearGroup);
+      const eyecup = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.44, 0.18), matRubberSmooth);
+      eyecup.position.set(0.06, 1.06, -0.48); rearGroup.add(eyecup);
+      const evfGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.28), new THREE.MeshPhysicalMaterial({ color: '#0f172a', roughness: 0.06, metalness: 0.9, clearcoat: 1 }));
+      evfGlass.rotation.y = Math.PI; evfGlass.position.set(0.06, 1.06, -0.575); rearGroup.add(evfGlass);
+      const rearCmdDial = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 32), matKnurlMetal);
+      rearCmdDial.rotation.x = Math.PI / 2; rearCmdDial.position.set(-1.14, 0.68, -0.44); rearGroup.add(rearCmdDial);
+
+      const lcdPivot = new THREE.Group(); lcdPivot.position.set(0.28, -0.62, -0.44); rearGroup.add(lcdPivot);
+      const lcdTilt = new THREE.Group(); lcdPivot.add(lcdTilt);
+      const lcdHousing = new THREE.Mesh(new THREE.BoxGeometry(1.94, 1.24, 0.07), matDarkMetal);
+      lcdHousing.position.set(0, 0.62, -0.04); lcdHousing.castShadow = true; lcdTilt.add(lcdHousing);
+      const rearLcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshBasicMaterial({ map: fujiRearLcdTex }));
+      rearLcdMesh.rotation.y = Math.PI; rearLcdMesh.position.set(0, 0.62, -0.08); lcdTilt.add(rearLcdMesh);
+
+      const joystickBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.06, 24), matDarkMetal);
+      joystickBase.rotation.x = Math.PI / 2; joystickBase.position.set(-0.98, 0.18, -0.44); rearGroup.add(joystickBase);
+      const joystickTip = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.1, 20), matKnurlMetal);
+      joystickTip.rotation.x = Math.PI / 2; joystickTip.position.set(-0.98, 0.18, -0.48); rearGroup.add(joystickTip);
+
+      [[-0.96, 0.44, 'Q'], [-0.96, -0.14, 'MENU'], [-0.96, -0.44, 'DISP'], [-1.26, 0.18, 'AEL']].forEach(([bx, by, lbl]) => {
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.066, 0.07, 18), matDarkMetal);
+        btn.rotation.x = Math.PI / 2; btn.position.set(bx, by, -0.44); rearGroup.add(btn);
+        addLabel(rearGroup, lbl, bx, by + 0.095, -0.46, 0.2, 0.06);
+      });
+      const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), matStatusLed);
+      statusLed.position.set(-0.82, 0.64, -0.44); rearGroup.add(statusLed);
+
+      // Fujinon XF 35mm f/1.4 R Lens + Engraved Aperture Ring + Vented Metal Hood
+      const lensGroup = new THREE.Group();
+      lensGroup.position.set(0.06, -0.04, 0.48); chassisPivot.add(lensGroup);
+
+      const lensMountPart = new THREE.Group();
+      const lensBarrelPart = new THREE.Group();
+      const lensFocusPart = new THREE.Group();
+      const lensAperturePart = new THREE.Group();
+      const lensOpticsPart = new THREE.Group();
+      const hoodGroup = new THREE.Group();
+      lensGroup.add(lensMountPart, lensBarrelPart, lensFocusPart, lensAperturePart, lensOpticsPart, hoodGroup);
+
+      const lensMount = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.78, 0.2, 64), matChrome);
+      lensMount.rotation.x = Math.PI / 2; lensMount.position.z = 0.08; lensMountPart.add(lensMount);
+      const alignDot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), matRedRing);
+      alignDot.position.set(0, 0.79, 0.13); lensMountPart.add(alignDot);
+
+      // Engraved Aperture Ring
+      const apertureRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.81, 0.8, 0.34, 64),
+        new THREE.MeshStandardMaterial({ map: createApertureBandTexture(), roughness: 0.32, metalness: 0.78, bumpMap: knurlTex, bumpScale: 0.025 })
+      );
+      apertureRing.rotation.x = Math.PI / 2; apertureRing.position.z = 0.34; apertureRing.castShadow = true; lensBarrelPart.add(apertureRing);
+
+      const lensTextBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.815, 0.815, 0.22, 64, 1, true),
+        new THREE.MeshStandardMaterial({ map: createLensBandTexture('FUJINON  ASPHERICAL  SUPER EBC   XF 35mm 1:1.4 R   Ø52', '#38bdf8', 'XF'), roughness: 0.38, metalness: 0.48 })
+      );
+      lensTextBand.rotation.x = Math.PI / 2; lensTextBand.rotation.z = -Math.PI / 2; lensTextBand.position.z = 1.06; lensBarrelPart.add(lensTextBand);
+
+      const focusRing = new THREE.Mesh(new THREE.CylinderGeometry(0.825, 0.825, 0.44, 64), matKnurlMetal);
+      focusRing.rotation.x = Math.PI / 2; focusRing.position.z = 0.74; focusRing.castShadow = true; lensFocusPart.add(focusRing);
+      const frontRim = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.072, 16, 64), matDarkMetal);
+      frontRim.position.z = 1.22; lensFocusPart.add(frontRim);
+
+      // Concentric baffle rings + front bezel text
+      for (let i = 0; i < 3; i++) {
+        const b = new THREE.Mesh(new THREE.TorusGeometry(0.7 - i * 0.036, 0.011, 8, 64), new THREE.MeshStandardMaterial({ color: '#0b0c10', roughness: 0.92 }));
+        b.position.z = 1.18 - i * 0.055; lensBarrelPart.add(b);
+      }
+      const frontBezel = new THREE.Mesh(
+        new THREE.RingGeometry(0.55, 0.74, 64),
+        new THREE.MeshBasicMaterial({ map: createFrontBezelTexture('FUJINON ASPHERICAL LENS', 'SUPER EBC  f=35mm 1:1.4  Ø52'), transparent: true })
+      );
+      frontBezel.position.z = 1.225; lensFocusPart.add(frontBezel);
+
+      const innerTube = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 1.12, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#050608', side: THREE.BackSide, roughness: 0.94 }));
+      innerTube.rotation.x = Math.PI / 2; innerTube.position.z = 0.68; lensBarrelPart.add(innerTube);
+
+      const apertureBlades = createIrisBlades(lensAperturePart, 7, 0.56, 0.44, 0.34, 0.76);
+
+      const frontLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.92, 40, 28, 0, Math.PI * 2, 0, 0.68), matFujiGlass);
+      frontLensGlass.rotation.x = Math.PI / 2; frontLensGlass.position.z = 0.36; lensOpticsPart.add(frontLensGlass);
+      const midLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.68, 36, 22, 0, Math.PI * 2, 0, 0.72), matGlassMagenta);
+      midLensGlass.rotation.x = -Math.PI / 2; midLensGlass.position.z = 1.48; lensOpticsPart.add(midLensGlass);
+      const rearLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.56, 28, 18, 0, Math.PI * 2, 0, 0.78), matGlassMagenta);
+      rearLensGlass.rotation.x = Math.PI / 2; rearLensGlass.position.z = 0.04; lensOpticsPart.add(rearLensGlass);
+      const glint = new THREE.Mesh(new THREE.CircleGeometry(0.46, 32), new THREE.MeshBasicMaterial({ color: '#10b981', transparent: true, opacity: 0.16 }));
+      glint.position.z = 1.0; lensOpticsPart.add(glint);
+
+      // Authentic Vented Rectangular Metal Hood (open side-rail cutouts!)
+      const hoodMat = new THREE.MeshStandardMaterial({ color: '#14161b', roughness: 0.42, metalness: 0.78 });
+      const hoodRing = new THREE.Mesh(new THREE.CylinderGeometry(0.83, 0.81, 0.18, 56, 1, true), new THREE.MeshStandardMaterial({ color: '#16181d', roughness: 0.45, metalness: 0.75, side: THREE.DoubleSide }));
+      hoodRing.rotation.x = Math.PI / 2; hoodRing.position.z = 1.32; hoodGroup.add(hoodRing);
+
+      // Front bezel frame + 4 corner struts creating real vented cutout windows
+      const frontTop = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.1, 0.14), hoodMat); frontTop.position.set(0, 0.66, 1.78); hoodGroup.add(frontTop);
+      const frontBot = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.1, 0.14), hoodMat); frontBot.position.set(0, -0.66, 1.78); hoodGroup.add(frontBot);
+      const frontL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.42, 0.14), hoodMat); frontL.position.set(-0.83, 0, 1.78); hoodGroup.add(frontL);
+      const frontR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.42, 0.14), hoodMat); frontR.position.set(0.83, 0, 1.78); hoodGroup.add(frontR);
+      [[-0.81, 0.64], [0.81, 0.64], [-0.81, -0.64], [0.81, -0.64]].forEach(([cx, cy]) => {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.36), hoodMat);
+        strut.position.set(cx, cy, 1.54); hoodGroup.add(strut);
+      });
+
+      return {
+        key: 'xt30', title: 'FUJIFILM X-T30 II', subtitle: 'XF 35mm f/1.4 R • Silver Edition',
+        lcdLabel: 'Tilt LCD', apertureLabel: 'Aperture Iris (7 Blades)',
+        root, chassisPivot, prismGroup, topDeckGroup, rearGroup,
+        flashPivot, lcdPivot, lcdTilt, shutterButton, shutterRestY: 0.075,
+        lensGroup, lensBaseZ: 0.48,
+        lensMountPart, lensBarrelPart, lensFocusPart, lensAperturePart, lensOpticsPart, hoodGroup,
+        focusRing, midLensGlass, midLensBaseZ: 1.48,
+        apertureBlades, strapRings, matAfLamp, matStatusLed, matFlashBulb,
+        flashOpenAngle: -0.96,
+        explodeOffsets: { prismY: 0.72, topY: 0.46, rearZ: -0.72, mZ: 0.48, bZ: 1.0, aZ: 1.5, fZ: 1.98, oZ: 2.45, hZ: 3.0 },
+        lcdMode: 'tilt',
+        rearLook: { theta: 3.05, phi: 1.32, radius: 5.8, look: [0.0, 0.05, -0.3] }
+      };
+    }
+
+
+    // =========================================================================
+    // 7B. MODEL C: ULTRA-DETAILED FUJIFILM X-M5 (FLAT-TOP VLOG + XF 27mm f/2.8)
+    // =========================================================================
+    function buildFujifilmXM5() {
+      const matAfLamp = new THREE.MeshStandardMaterial({ color: '#6b7280', emissive: '#38bdf8', emissiveIntensity: 0.14, roughness: 0.25 });
+      const matStatusLed = new THREE.MeshStandardMaterial({ color: '#14532d', emissive: '#22c55e', emissiveIntensity: 0.28 });
+      const matFlashBulb = new THREE.MeshStandardMaterial({ map: fresnelTex, color: '#f3f4f6', emissive: '#fffbeb', emissiveIntensity: 0.0, roughness: 0.18 });
+
+      const root = new THREE.Group();
+      const chassisPivot = new THREE.Group();
+      root.add(chassisPivot);
+      const bodyGroup = new THREE.Group();
+      chassisPivot.add(bodyGroup);
+
+      // Compact flat-top rangefinder body wrapped in pebbled black leatherette
+      const midGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(2.74, 1.18, 0.15), {
+        depth: 0.72, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.045, bevelSegments: 5
+      });
+      midGeo.center();
+      const midBody = new THREE.Mesh(midGeo, matLeatherFine);
+      midBody.position.set(0, -0.04, 0.0); midBody.castShadow = true; midBody.receiveShadow = true; bodyGroup.add(midBody);
+
+      // Brushed Silver Flat Top Deck Plate (signature X-M5 — NO EVF hump!)
+      const topPlateGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(2.78, 0.82, 0.15), {
+        depth: 0.3, bevelEnabled: true, bevelThickness: 0.038, bevelSize: 0.038, bevelSegments: 5
+      });
+      topPlateGeo.center();
+      const topPlate = new THREE.Mesh(topPlateGeo, matSilver);
+      topPlate.rotation.x = Math.PI / 2; topPlate.position.set(0, 0.72, 0.0); topPlate.castShadow = true; topPlate.receiveShadow = true; bodyGroup.add(topPlate);
+
+      // Brushed Silver Bottom Plate + Battery Hatch & Tripod Socket
+      const botPlateGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(2.78, 0.82, 0.15), {
+        depth: 0.16, bevelEnabled: true, bevelThickness: 0.032, bevelSize: 0.032, bevelSegments: 5
+      });
+      botPlateGeo.center();
+      const botPlate = new THREE.Mesh(botPlateGeo, matSilver);
+      botPlate.rotation.x = Math.PI / 2; botPlate.position.set(0, -0.74, 0.0); botPlate.castShadow = true; bodyGroup.add(botPlate);
+      const batDoor = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.02, 0.58), matDarkMetal);
+      batDoor.position.set(-0.84, -0.848, 0.02); bodyGroup.add(batDoor);
+      const tripodMount = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 24), matChrome);
+      tripodMount.position.set(0.08, -0.845, 0.02); bodyGroup.add(tripodMount);
+      const tripodThread = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.045, 16), new THREE.MeshBasicMaterial({ color: '#050608' }));
+      tripodThread.position.set(0.08, -0.85, 0.02); bodyGroup.add(tripodThread);
+
+      // Minimal sculpted front grip ridge
+      const gripGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(0.46, 0.24, 0.11), {
+        depth: 1.18, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 4
+      });
+      gripGeo.center();
+      const gripMesh = new THREE.Mesh(gripGeo, matLeatherFine);
+      gripMesh.rotation.x = Math.PI / 2; gripMesh.position.set(-1.04, -0.04, 0.42); gripMesh.castShadow = true; bodyGroup.add(gripMesh);
+
+      // Front Command Dial
+      const frontDial = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.09, 32), matKnurlMetal);
+      frontDial.rotation.x = Math.PI / 2; frontDial.position.set(-1.02, 0.48, 0.44); bodyGroup.add(frontDial);
+
+      // Front FUJIFILM & X-M5 badges
+      const fujiLogo = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.76, 0.14),
+        new THREE.MeshBasicMaterial({ map: createTextBadgeTexture('FUJIFILM', '#18181b', '700 62px Inter, sans-serif', 520, 100), transparent: true })
+      );
+      fujiLogo.position.set(0.02, 0.72, 0.452); bodyGroup.add(fujiLogo);
+
+      const modelBadge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.44, 0.12),
+        new THREE.MeshBasicMaterial({ map: createTextBadgeTexture('X-M5', '#18181b', '700 58px Inter, sans-serif', 340, 100), transparent: true })
+      );
+      modelBadge.position.set(0.98, 0.72, 0.452); bodyGroup.add(modelBadge);
+
+      // AF lamp & lens release
+      const afLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.05, 18), matAfLamp);
+      afLamp.rotation.x = Math.PI / 2; afLamp.position.set(-0.74, 0.42, 0.42); bodyGroup.add(afLamp);
+      const releaseBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.08, 22), matSilver);
+      releaseBtn.rotation.x = Math.PI / 2; releaseBtn.position.set(-0.82, -0.4, 0.42); bodyGroup.add(releaseBtn);
+
+      // Side I/O flap & iconic front-edge 3.5mm Mic Jack ring
+      const ioDoor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.86, 0.44), matRubberSmooth);
+      ioDoor.position.set(1.42, -0.06, 0.02); bodyGroup.add(ioDoor);
+      const micRing = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.015, 10, 24), matChrome);
+      micRing.rotation.y = Math.PI / 2; micRing.position.set(-1.425, 0.36, 0.04); bodyGroup.add(micRing);
+
+      // Chassis micro-screws
+      [[-1.22, 0.72, 0.43], [1.22, 0.72, 0.43], [-1.22, -0.74, 0.43], [1.22, -0.74, 0.43]].forEach(([x,y,z]) => addScrew(bodyGroup, x, y, z, Math.PI / 2, 0, 0, matChrome));
+
+      // Strap lugs & swinging D-rings
+      const strapRings = [];
+      [-1.45, 1.45].forEach((xPos) => {
+        const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.11, 16), matChrome);
+        lug.rotation.z = Math.PI / 2; lug.position.set(xPos, 0.48, 0.02); bodyGroup.add(lug);
+        const ringPivot = new THREE.Group();
+        ringPivot.position.set(xPos > 0 ? xPos + 0.055 : xPos - 0.055, 0.48, 0.02);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 10, 24), matChrome);
+        ring.position.y = -0.095; ring.rotation.y = Math.PI / 2; ringPivot.add(ring);
+        bodyGroup.add(ringPivot); strapRings.push(ringPivot);
+      });
+
+      // X-Mount Flange & X-Trans 4 APS-C Sensor
+      const mirrorBox = new THREE.Group();
+      mirrorBox.position.set(0.02, -0.04, 0.38); bodyGroup.add(mirrorBox);
+      const mountFlange = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.078, 16, 64), matChrome);
+      mountFlange.position.z = 0.06; mirrorBox.add(mountFlange);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        addScrew(mirrorBox, Math.cos(a) * 0.72, Math.sin(a) * 0.72, 0.14, Math.PI / 2, 0, 0, matDarkMetal);
+      }
+      const chamberBg = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.2, 32), new THREE.MeshStandardMaterial({ color: '#050608', roughness: 0.92 }));
+      chamberBg.rotation.x = Math.PI / 2; chamberBg.position.z = -0.04; mirrorBox.add(chamberBg);
+      const sensorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.5), matSensor);
+      sensorMesh.position.z = 0.075; mirrorBox.add(sensorMesh);
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI * 0.78 + (i / 9) * Math.PI * 0.56;
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.038, 10), matGold);
+        pin.rotation.x = Math.PI / 2; pin.position.set(Math.cos(ang) * 0.64, Math.sin(ang) * 0.64, 0.105); mirrorBox.add(pin);
+      }
+
+      // Hot-shoe + Clip-on Retro Silver Mini Flash (EF-X8 style) that flips open
+      const prismGroup = new THREE.Group(); chassisPivot.add(prismGroup);
+      const hotShoe = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.46), matChrome);
+      hotShoe.position.set(0.02, 0.92, -0.04); prismGroup.add(hotShoe);
+      [-0.2, 0.2].forEach(dx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.065, 0.44), matChrome);
+        rail.position.set(0.02 + dx, 0.95, -0.04); prismGroup.add(rail);
+      });
+      [[0, -0.04, 0.034], [-0.075, 0.04, 0.016], [0.075, 0.04, 0.016]].forEach(([px, pz, r]) => {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 12), matGold);
+        pin.position.set(0.02 + px, 0.95, pz); prismGroup.add(pin);
+      });
+
+      const flashPivot = new THREE.Group();
+      flashPivot.position.set(0.02, 0.96, 0.08); prismGroup.add(flashPivot);
+      const flashCap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.34), matSilver);
+      flashCap.position.set(0, 0.04, 0.04); flashPivot.add(flashCap);
+      const flashBulb = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.1, 0.045), matFlashBulb);
+      flashBulb.position.set(0, -0.01, 0.19); flashPivot.add(flashBulb);
+
+      // Symmetrical Top Deck: Film Simulation Dial (Left) + 3-Mic Array (Center) + Mode Dial (Right)
+      const topDeckGroup = new THREE.Group(); chassisPivot.add(topDeckGroup);
+
+      // Left: Signature Film Simulation Dial!
+      const filmDialGroup = new THREE.Group(); filmDialGroup.position.set(0.94, 0.98, -0.02); topDeckGroup.add(filmDialGroup);
+      filmDialGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.2, 56), matKnurlMetal));
+      const filmTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.27, 0.27, 0.02, 56),
+        new THREE.MeshStandardMaterial({ map: createDialTopTexture(['PROV','VELV','AST','CC','RA','CN','NN','ACRO','FS1','FS2','C'], '#181a1f', '#f3f4f6', { C: '#f87171', RA: '#38bdf8', CC: '#fbbf24' }), roughness: 0.34, metalness: 0.55 })
+      );
+      filmTop.position.y = 0.105; filmDialGroup.add(filmTop);
+
+      // Center-front: Iconic 3-capsule built-in directional microphone array (perforated grille!)
+      const micPlate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.02, 0.14), matDarkMetal);
+      micPlate.position.set(0.02, 0.915, 0.26); topDeckGroup.add(micPlate);
+      for (let m = 0; m < 3; m++) {
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 3; c++) {
+            const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.025, 8), new THREE.MeshBasicMaterial({ color: '#050608' }));
+            hole.position.set(-0.14 + m * 0.15 + c * 0.028, 0.92, 0.24 + r * 0.036);
+            topDeckGroup.add(hole);
+          }
+        }
+      }
+
+      // Right: PASM + VLOG + MOV Mode Dial
+      const modeDialGroup = new THREE.Group(); modeDialGroup.position.set(-0.78, 0.98, -0.02); topDeckGroup.add(modeDialGroup);
+      modeDialGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.2, 56), matKnurlMetal));
+      const modeTop = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.02, 56),
+        new THREE.MeshStandardMaterial({ map: createDialTopTexture(['P','S','A','M','AUTO','VLOG','MOV','C1','C2'], '#181a1f', '#f3f4f6', { VLOG: '#38bdf8', MOV: '#f87171', AUTO: '#4ade80' }), roughness: 0.34, metalness: 0.55 })
+      );
+      modeTop.position.y = 0.105; modeDialGroup.add(modeTop);
+
+      // Shutter button + red Video REC button
+      const shutterBase = new THREE.Group(); shutterBase.position.set(-1.12, 0.92, 0.22); topDeckGroup.add(shutterBase);
+      shutterBase.add(new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.07, 32), matKnurlSilver));
+      const shutterButton = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.095, 0.09, 32), matChrome);
+      shutterButton.position.y = 0.06; shutterBase.add(shutterButton);
+
+      const recBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.06, 20), matRedRing);
+      recBtn.position.set(-0.92, 0.94, 0.26); topDeckGroup.add(recBtn);
+
+      // Rear Panel: Side-Flip Vari-Angle 3" LCD (Vlogging!) + Focus Joystick + Labeled Buttons
+      const rearGroup = new THREE.Group(); chassisPivot.add(rearGroup);
+      const lcdPivot = new THREE.Group(); lcdPivot.position.set(1.22, -0.06, -0.43); rearGroup.add(lcdPivot);
+      const lcdTilt = new THREE.Group(); lcdPivot.add(lcdTilt);
+      const lcdHousing = new THREE.Mesh(new THREE.BoxGeometry(1.86, 1.18, 0.07), matDarkMetal);
+      lcdHousing.position.set(-0.94, 0, -0.03); lcdHousing.castShadow = true; lcdTilt.add(lcdHousing);
+      const rearLcdMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 1.04), new THREE.MeshBasicMaterial({ map: xm5RearLcdTex }));
+      rearLcdMesh.rotation.y = Math.PI; rearLcdMesh.position.set(-0.94, 0, -0.068); lcdTilt.add(rearLcdMesh);
+
+      const joystickBase = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.06, 24), matDarkMetal);
+      joystickBase.rotation.x = Math.PI / 2; joystickBase.position.set(-0.98, 0.22, -0.43); rearGroup.add(joystickBase);
+      const joystickTip = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.095, 20), matKnurlMetal);
+      joystickTip.rotation.x = Math.PI / 2; joystickTip.position.set(-0.98, 0.22, -0.47); rearGroup.add(joystickTip);
+
+      [[-0.96, 0.48, 'Q'], [-0.96, -0.1, 'MENU'], [-0.96, -0.38, 'DISP'], [-1.24, 0.22, 'PLAY']].forEach(([bx, by, lbl]) => {
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.06, 0.065, 18), matDarkMetal);
+        btn.rotation.x = Math.PI / 2; btn.position.set(bx, by, -0.43); rearGroup.add(btn);
+        addLabel(rearGroup, lbl, bx, by + 0.088, -0.45, 0.18, 0.056);
+      });
+      const statusLed = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 12), matStatusLed);
+      statusLed.position.set(-0.78, 0.56, -0.43); rearGroup.add(statusLed);
+
+      // Compact Fujinon XF 27mm f/2.8 R WR Pancake Lens + Sleek Mini Metal Hood
+      const lensGroup = new THREE.Group();
+      lensGroup.position.set(0.02, -0.04, 0.44); chassisPivot.add(lensGroup);
+
+      const lensMountPart = new THREE.Group();
+      const lensBarrelPart = new THREE.Group();
+      const lensFocusPart = new THREE.Group();
+      const lensAperturePart = new THREE.Group();
+      const lensOpticsPart = new THREE.Group();
+      const hoodGroup = new THREE.Group();
+      lensGroup.add(lensMountPart, lensBarrelPart, lensFocusPart, lensAperturePart, lensOpticsPart, hoodGroup);
+
+      const lensMount = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.74, 0.16, 64), matChrome);
+      lensMount.rotation.x = Math.PI / 2; lensMount.position.z = 0.06; lensMountPart.add(lensMount);
+      const alignDot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), matRedRing);
+      alignDot.position.set(0, 0.75, 0.11); lensMountPart.add(alignDot);
+
+      // Ultra-slim engraved aperture ring
+      const apertureRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.76, 0.75, 0.24, 64),
+        new THREE.MeshStandardMaterial({ map: createApertureBandTexture(), roughness: 0.3, metalness: 0.8, bumpMap: knurlTex, bumpScale: 0.022 })
+      );
+      apertureRing.rotation.x = Math.PI / 2; apertureRing.position.z = 0.26; apertureRing.castShadow = true; lensBarrelPart.add(apertureRing);
+
+      // Slim fine-knurled Focus Ring
+      const focusRing = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.77, 0.26, 64), matKnurlMetal);
+      focusRing.rotation.x = Math.PI / 2; focusRing.position.z = 0.52; focusRing.castShadow = true; lensFocusPart.add(focusRing);
+
+      const frontRim = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.068, 16, 64), matDarkMetal);
+      frontRim.position.z = 0.68; lensFocusPart.add(frontRim);
+
+      const frontBezel = new THREE.Mesh(
+        new THREE.RingGeometry(0.46, 0.66, 64),
+        new THREE.MeshBasicMaterial({ map: createFrontBezelTexture('FUJINON ASPHERICAL', 'XF 27mm 1:2.8 R WR  Ø39'), transparent: true })
+      );
+      frontBezel.position.z = 0.685; lensFocusPart.add(frontBezel);
+
+      for (let i = 0; i < 2; i++) {
+        const b = new THREE.Mesh(new THREE.TorusGeometry(0.58 - i * 0.04, 0.01, 8, 56), new THREE.MeshStandardMaterial({ color: '#0b0c10', roughness: 0.92 }));
+        b.position.z = 0.64 - i * 0.05; lensBarrelPart.add(b);
+      }
+
+      const innerTube = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.52, 0.64, 48, 1, true), new THREE.MeshStandardMaterial({ color: '#050608', side: THREE.BackSide, roughness: 0.94 }));
+      innerTube.rotation.x = Math.PI / 2; innerTube.position.z = 0.36; lensBarrelPart.add(innerTube);
+
+      const apertureBlades = createIrisBlades(lensAperturePart, 7, 0.48, 0.38, 0.28, 0.48);
+
+      const frontLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.76, 40, 28, 0, Math.PI * 2, 0, 0.65), matFujiGlass);
+      frontLensGlass.rotation.x = Math.PI / 2; frontLensGlass.position.z = 0.14; lensOpticsPart.add(frontLensGlass);
+      const midLensGlass = new THREE.Mesh(new THREE.SphereGeometry(0.54, 32, 20, 0, Math.PI * 2, 0, 0.7), matGlassMagenta);
+      midLensGlass.rotation.x = -Math.PI / 2; midLensGlass.position.z = 0.94; lensOpticsPart.add(midLensGlass);
+      const glint = new THREE.Mesh(new THREE.CircleGeometry(0.36, 28), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.14 }));
+      glint.position.z = 0.58; lensOpticsPart.add(glint);
+
+      // Compact screw-in matte metal pancake hood (LH-XF27 style)
+      const hoodRing = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.68, 0.26, 56, 1, true), new THREE.MeshStandardMaterial({ color: '#14161b', roughness: 0.42, metalness: 0.78, side: THREE.DoubleSide }));
+      hoodRing.rotation.x = Math.PI / 2; hoodRing.position.z = 0.84; hoodGroup.add(hoodRing);
+      const hoodLip = new THREE.Mesh(new THREE.TorusGeometry(0.71, 0.024, 10, 56), matDarkMetal);
+      hoodLip.position.z = 0.97; hoodGroup.add(hoodLip);
+
+      return {
+        key: 'xm5', title: 'FUJIFILM X-M5', subtitle: 'XF 27mm f/2.8 R WR • Vlog Silver',
+        lcdLabel: 'Flip LCD', apertureLabel: 'Aperture Iris (7 Blades)',
+        root, chassisPivot, prismGroup, topDeckGroup, rearGroup,
+        flashPivot, lcdPivot, lcdTilt, shutterButton, shutterRestY: 0.06,
+        lensGroup, lensBaseZ: 0.44,
+        lensMountPart, lensBarrelPart, lensFocusPart, lensAperturePart, lensOpticsPart, hoodGroup,
+        focusRing, midLensGlass, midLensBaseZ: 0.94,
+        apertureBlades, strapRings, matAfLamp, matStatusLed, matFlashBulb,
+        flashOpenAngle: -1.02,
+        explodeOffsets: { prismY: 0.64, topY: 0.44, rearZ: -0.68, mZ: 0.44, bZ: 0.88, aZ: 1.32, fZ: 1.72, oZ: 2.1, hZ: 2.55 },
+        lcdMode: 'flip',
+        rearLook: { theta: 2.95, phi: 1.32, radius: 5.5, look: [0.0, 0.04, -0.25] }
+      };
+    }
+
+    const models = { dslr: buildAuraDSLR(), xt30: buildFujifilmXT30II(), xm5: buildFujifilmXM5() };
+    const stageRig = new THREE.Group(); scene.add(stageRig);
+    stageRig.add(models.dslr.root); stageRig.add(models.xt30.root); stageRig.add(models.xm5.root);
+    models.xt30.root.visible = false; models.xm5.root.visible = false;
+
+    // Attach 3D Instanced CNC Knurl Teeth to ALL 3 lenses' focus rings
+    addInstancedKnurlRing(models.dslr.lensFocusPart, 0.968, 1.02, 0.56, 68, 0.032, 0.026, '#14161b');
+    addInstancedKnurlRing(models.xt30.lensFocusPart, 0.832, 0.74, 0.39, 76, 0.022, 0.022, '#222630');
+    addInstancedKnurlRing(models.xm5.lensFocusPart,  0.776, 0.52, 0.22, 72, 0.019, 0.018, '#242833');
+
+    // Attach Emissive Bloom Sprites to AF Lamps, Flash Bulbs, and Rear Status LEDs across ALL 3 models
+    models.dslr.afBloom = addBloomSprite(models.dslr.chassisPivot, bloomRedTex, -0.76, 0.56, 0.72, 0.34, 0.22);
+    models.dslr.ledBloom = addBloomSprite(models.dslr.rearGroup, bloomGreenTex, -1.32, -0.36, -0.7, 0.22, 0.25);
+    models.dslr.flashBloom = addBloomSprite(models.dslr.flashPivot, bloomWhiteTex, 0, -0.02, 0.44, 1.5, 0.0);
+
+    models.xt30.afBloom = addBloomSprite(models.xt30.chassisPivot, bloomRedTex, -0.78, 0.48, 0.5, 0.3, 0.18);
+    models.xt30.ledBloom = addBloomSprite(models.xt30.rearGroup, bloomGreenTex, -0.82, 0.64, -0.49, 0.2, 0.26);
+    models.xt30.flashBloom = addBloomSprite(models.xt30.flashPivot, bloomWhiteTex, 0, -0.02, 0.34, 1.35, 0.0);
+
+    models.xm5.afBloom = addBloomSprite(models.xm5.chassisPivot, bloomCyanTex, -0.74, 0.42, 0.48, 0.28, 0.2);
+    models.xm5.ledBloom = addBloomSprite(models.xm5.rearGroup, bloomGreenTex, -0.78, 0.56, -0.48, 0.18, 0.26);
+    models.xm5.flashBloom = addBloomSprite(models.xm5.flashPivot, bloomWhiteTex, 0, -0.01, 0.24, 1.1, 0.0);
+
+    // REAL-TIME PLANAR REFLECTION RIG (inverted mirror copy beneath glossy plinth)
+    const reflectionGroup = new THREE.Group();
+    reflectionGroup.position.y = -3.28;
+    reflectionGroup.scale.y = -1;
+    scene.add(reflectionGroup);
+
+    const reflections = {
+      dslr: models.dslr.root.clone(),
+      xt30: models.xt30.root.clone(),
+      xm5: models.xm5.root.clone()
+    };
+    Object.values(reflections).forEach(r => {
+      r.traverse(obj => {
+        if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = false; }
+      });
+      reflectionGroup.add(r);
+    });
+    reflections.xt30.visible = false;
+    reflections.xm5.visible = false;
+
+    function activeRig() { return models[state.activeModel]; }
+
+    function updateApertureBlades(rig, fStop, immediate = false) {
+      const t = Math.max(0, Math.min(1, (fStop - 1.4) / (16 - 1.4)));
+      const swing = 0.08 + t * 0.72;
+      rig.apertureBlades.forEach(b => {
+        if (immediate) b.pivot.rotation.z = b.baseAng - swing;
+        else gsap.to(b.pivot.rotation, { z: b.baseAng - swing, duration: 0.25, ease: 'power2.out' });
+      });
+    }
+
+    updateApertureBlades(models.dslr, state.aperture, true);
+    updateApertureBlades(models.xt30, state.aperture, true);
+    updateApertureBlades(models.xm5, state.aperture, true);
+    updateAllLcds();
+
+    // =========================================================================
+    // 8. ORBIT CONTROLS
+    // =========================================================================
+    const orbit = {
+      theta: 0.62, phi: 1.24, radius: 7.1,
+      targetTheta: 0.62, targetPhi: 1.24, targetRadius: 7.1,
+      lookAt: new THREE.Vector3(0.05, 0.12, 0.52),
+      targetLookAt: new THREE.Vector3(0.05, 0.12, 0.52),
+      isDragging: false, lastX: 0, lastY: 0, lastPinchDist: 0,
+      velTheta: 0, velPhi: 0
+    };
+
+    const dom = renderer.domElement;
+    dom.addEventListener('pointerdown', (e) => {
+      orbit.isDragging = true; orbit.lastX = e.clientX; orbit.lastY = e.clientY; dom.setPointerCapture(e.pointerId);
+    });
+    dom.addEventListener('pointermove', (e) => {
+      if (!orbit.isDragging) return;
+      const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+      orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+      orbit.targetTheta -= dx * 0.0068;
+      orbit.targetPhi = Math.max(0.22, Math.min(Math.PI * 0.56, orbit.targetPhi - dy * 0.0062));
+      orbit.velTheta = -dx * 0.004; orbit.velPhi = dy * 0.003;
+    });
+    const endDrag = () => { orbit.isDragging = false; };
+    dom.addEventListener('pointerup', endDrag); dom.addEventListener('pointercancel', endDrag);
+    dom.addEventListener('wheel', (e) => {
+      e.preventDefault(); orbit.targetRadius = Math.max(3.2, Math.min(13, orbit.targetRadius + e.deltaY * 0.0045));
+    }, { passive: false });
+    dom.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) orbit.lastPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    }, { passive: true });
+    dom.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        orbit.targetRadius = Math.max(3.2, Math.min(13, orbit.targetRadius - (d - orbit.lastPinchDist) * 0.015));
+        orbit.lastPinchDist = d;
+      }
+    }, { passive: true });
+    dom.addEventListener('dblclick', () => setCameraView('hero'));
+
+    // =========================================================================
+    // 9. GSAP CHOREOGRAPHY & INTERACTIONS
+    // =========================================================================
+    const toastEl = document.getElementById('toast-pill');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg; toastEl.style.opacity = '1';
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 2400);
+    }
+
+    function swingStrapRings(rig, power = 0.55) {
+      rig.strapRings.forEach((r, idx) => {
+        gsap.killTweensOf(r.rotation);
+        gsap.fromTo(r.rotation, { z: (idx === 0 ? -1 : 1) * power }, { z: 0, duration: 1.5, ease: 'elastic.out(1, 0.32)' });
+        gsap.fromTo(r.rotation, { x: power * 0.6 }, { x: 0, duration: 1.3, delay: 0.05, ease: 'elastic.out(1, 0.35)' });
+      });
+    }
+
+    function resetRigTogglesInstant(rig) {
+      rig.prismGroup.position.set(0, 0, 0); rig.topDeckGroup.position.set(0, 0, 0); rig.rearGroup.position.set(0, 0, 0);
+      rig.flashPivot.rotation.x = 0; rig.lcdPivot.rotation.set(0, 0, 0); rig.lcdTilt.rotation.set(0, 0, 0);
+      rig.lensGroup.position.z = rig.lensBaseZ; rig.lensGroup.rotation.z = 0;
+      rig.lensMountPart.position.z = 0; rig.lensBarrelPart.position.z = 0; rig.lensFocusPart.position.z = 0;
+      rig.lensAperturePart.position.z = 0; rig.lensOpticsPart.position.z = 0;
+      rig.hoodGroup.position.z = 0; rig.hoodGroup.visible = true; rig.hoodGroup.scale.set(1, 1, 1);
+      rig.chassisPivot.scale.set(1, 1, 1); rig.shutterButton.position.y = rig.shutterRestY;
+    }
+
+    function syncHudLabels(rig) {
+      document.getElementById('hud-title').textContent = rig.title;
+      document.getElementById('hud-subtitle').textContent = rig.subtitle;
+      document.getElementById('btn-lcd').textContent = rig.lcdLabel;
+      document.getElementById('lbl-aperture').textContent = rig.apertureLabel;
+      document.getElementById('btn-flash').classList.toggle('active', state.flashOpen);
+      document.getElementById('btn-explode').classList.toggle('active', state.exploded);
+      document.getElementById('btn-lens-detach').classList.toggle('active', state.lensDetached);
+      document.getElementById('btn-lcd').classList.toggle('active', state.lcdOpen);
+      document.getElementById('btn-hood').classList.toggle('active', state.hoodOn);
+      document.getElementById('model-dslr').classList.toggle('active', state.activeModel === 'dslr');
+      document.getElementById('model-xt30').classList.toggle('active', state.activeModel === 'xt30');
+      document.getElementById('model-xm5').classList.toggle('active', state.activeModel === 'xm5');
+    }
+
+    function switchModel(targetKey) {
+      if (state.switching || state.activeModel === targetKey) return;
+      state.switching = true;
+      const oldRig = activeRig(), newRig = models[targetKey];
+      state.flashOpen = false; state.exploded = false; state.lensDetached = false; state.lcdOpen = false; state.hoodOn = true;
+
+      const tl = gsap.timeline({ onComplete: () => { state.switching = false; } });
+      tl.to(oldRig.root.rotation, { y: -0.95, duration: 0.36, ease: 'power2.in' })
+        .to(oldRig.root.position, { y: -1.1, duration: 0.36, ease: 'power2.in' }, '<')
+        .to(oldRig.root.scale, { x: 0.72, y: 0.72, z: 0.72, duration: 0.36, ease: 'power2.in' }, '<')
+        .add(() => {
+          oldRig.root.visible = false; oldRig.root.rotation.set(0, 0, 0); oldRig.root.position.set(0, 0, 0); oldRig.root.scale.set(1, 1, 1);
+          resetRigTogglesInstant(oldRig);
+          state.activeModel = targetKey;
+          resetRigTogglesInstant(newRig);
+          updateApertureBlades(newRig, state.aperture, true);
+          syncHudLabels(newRig); updateAllLcds();
+          newRig.root.visible = true; newRig.root.position.set(0, 1.3, 0); newRig.root.rotation.set(-0.14, 0.8, 0); newRig.root.scale.set(0.84, 0.84, 0.84);
+          swingStrapRings(newRig, 0.55);
+          showToast(`Switched to ${newRig.title}`);
+        })
+        .to(newRig.root.position, { y: 0, duration: 0.85, ease: 'elastic.out(1, 0.52)' })
+        .to(newRig.root.rotation, { x: 0, y: 0, duration: 0.9, ease: 'expo.out' }, '<')
+        .to(newRig.root.scale, { x: 1, y: 1, z: 1, duration: 0.7, ease: 'back.out(1.5)' }, '<');
+      setCameraView('hero');
+    }
+
+    function triggerShutter() {
+      if (state.shutterBusy || state.switching) return;
+      state.shutterBusy = true;
+      const rig = activeRig();
+      showToast(`${rig.title} • Shutter sequence`);
+      const tl = gsap.timeline({ onComplete: () => { state.shutterBusy = false; } });
+      tl.add(() => { playAFBeep(); state.afLocked = true; updateAllLcds(); })
+        .to(rig.shutterButton.position, { y: rig.shutterRestY - 0.03, duration: 0.12, ease: 'power2.out' })
+        .to(rig.matAfLamp, { emissiveIntensity: 3.8, duration: 0.12 }, '<')
+        .to(rig.afBloom.material, { opacity: 0.92, duration: 0.12 }, '<')
+        .to(rig.root.position, { z: -0.12, y: 0.05, duration: 0.18, ease: 'power2.out' }, '<')
+        .to(rig.focusRing.rotation, { z: rig.focusRing.rotation.z + 0.18, duration: 0.22, ease: 'power2.inOut' }, '<')
+        .to(rig.shutterButton.position, { y: rig.shutterRestY - 0.055, duration: 0.05, ease: 'power4.in' })
+        .add(() => {
+          playShutterClick(); updateApertureBlades(rig, 16, true);
+          state.shutterCount += 1; state.capturedFlash = 0.92;
+          document.getElementById('hud-shots').textContent = `SHOTS: ${String(state.shutterCount).padStart(4, '0')}`;
+          updateAllLcds(); swingStrapRings(rig, 0.62);
+        })
+        .to(rig.chassisPivot.scale, { x: 1.032, y: 0.968, z: 0.965, duration: 0.055, ease: 'power4.out' })
+        .to(rig.root.position, { z: 0.16, duration: 0.055, ease: 'power4.out' }, '<')
+        .to('#flash-overlay', { opacity: state.flashOpen ? 0.95 : 0.35, duration: 0.04, ease: 'power2.out' }, '<')
+        .to(rig.matFlashBulb, { emissiveIntensity: state.flashOpen ? 8.0 : 0.0, duration: 0.04 }, '<')
+        .to(rig.flashBloom.material, { opacity: state.flashOpen ? 0.95 : 0.0, duration: 0.04 }, '<')
+        .to(rig.ledBloom.material, { opacity: 0.92, duration: 0.06 }, '<')
+        .to(rig.matStatusLed, { emissiveIntensity: 4.5, duration: 0.06 }, '<')
+        .to('#flash-overlay', { opacity: 0, duration: 0.32, ease: 'power2.out' })
+        .to(rig.matFlashBulb, { emissiveIntensity: 0, duration: 0.25 }, '<')
+        .to(rig.flashBloom.material, { opacity: 0, duration: 0.28 }, '<')
+        .to(rig.chassisPivot.scale, { x: 1, y: 1, z: 1, duration: 0.65, ease: 'elastic.out(1.1, 0.38)' }, '<')
+        .to(rig.root.position, { z: 0, y: 0, duration: 0.55, ease: 'elastic.out(1, 0.45)' }, '<')
+        .add(() => { updateApertureBlades(rig, state.aperture, false); gsap.to(state, { capturedFlash: 0, duration: 0.45, onUpdate: updateAllLcds }); }, '<0.06')
+        .to(rig.shutterButton.position, { y: rig.shutterRestY, duration: 0.18, ease: 'power2.out' }, '<0.12')
+        .to(rig.matAfLamp, { emissiveIntensity: 0.16, duration: 0.25 }, '<')
+        .to(rig.afBloom.material, { opacity: 0.2, duration: 0.25 }, '<')
+        .to(rig.matStatusLed, { emissiveIntensity: 0.25, duration: 0.45 }, '<0.1')
+        .to(rig.ledBloom.material, { opacity: 0.25, duration: 0.45 }, '<')
+        .add(() => { state.afLocked = false; updateAllLcds(); });
+    }
+
+    function toggleFlash() {
+      const rig = activeRig();
+      state.flashOpen = !state.flashOpen;
+      document.getElementById('btn-flash').classList.toggle('active', state.flashOpen);
+      gsap.to(rig.flashPivot.rotation, { x: state.flashOpen ? rig.flashOpenAngle : 0, duration: state.flashOpen ? 0.55 : 0.38, ease: state.flashOpen ? 'back.out(1.8)' : 'power3.in' });
+      swingStrapRings(rig, 0.28);
+      showToast(state.flashOpen ? 'Scissor-arm flash sprung open' : 'Flash closed');
+    }
+
+    function toggleExplode() {
+      const rig = activeRig(), o = rig.explodeOffsets;
+      state.exploded = !state.exploded;
+      document.getElementById('btn-explode').classList.toggle('active', state.exploded);
+      const e = state.exploded ? 1 : 0, ease = state.exploded ? 'expo.out' : 'power3.inOut', dur = 0.85;
+      gsap.to(rig.prismGroup.position, { y: e * o.prismY, duration: dur, ease, delay: e ? 0.02 : 0.08 });
+      gsap.to(rig.topDeckGroup.position, { y: e * o.topY, duration: dur, ease, delay: e ? 0.06 : 0.04 });
+      gsap.to(rig.rearGroup.position, { z: e * o.rearZ, duration: dur, ease });
+      gsap.to(rig.lensMountPart.position, { z: e * o.mZ, duration: dur, ease, delay: e ? 0.04 : 0 });
+      gsap.to(rig.lensBarrelPart.position, { z: e * o.bZ, duration: dur, ease, delay: e ? 0.08 : 0.02 });
+      gsap.to(rig.lensAperturePart.position, { z: e * o.aZ, duration: dur, ease, delay: e ? 0.12 : 0.04 });
+      gsap.to(rig.lensFocusPart.position, { z: e * o.fZ, duration: dur, ease, delay: e ? 0.16 : 0.06 });
+      gsap.to(rig.lensOpticsPart.position, { z: e * o.oZ, duration: dur, ease, delay: e ? 0.2 : 0.08 });
+      gsap.to(rig.hoodGroup.position, { z: e * o.hZ, duration: dur, ease, delay: e ? 0.24 : 0.1 });
+      gsap.to(orbit, { targetRadius: state.exploded ? 10.2 : 7.1, targetTheta: state.exploded ? 1.05 : orbit.targetTheta, duration: 0.95, ease: 'power3.inOut' });
+      showToast(state.exploded ? 'Exploded engineering view' : 'Reassembled camera body');
+    }
+
+    function toggleLensDetach() {
+      const rig = activeRig();
+      state.lensDetached = !state.lensDetached;
+      document.getElementById('btn-lens-detach').classList.toggle('active', state.lensDetached);
+      const tl = gsap.timeline();
+      if (state.lensDetached) {
+        tl.to(rig.lensGroup.rotation, { z: -0.58, duration: 0.28, ease: 'power2.inOut' })
+          .to(rig.lensGroup.position, { z: rig.lensBaseZ + 1.65, duration: 0.65, ease: 'back.out(1.2)' });
+        showToast('Bayonet lens detached — sensor & gold contacts exposed');
+      } else {
+        tl.to(rig.lensGroup.position, { z: rig.lensBaseZ, duration: 0.52, ease: 'power3.inOut' })
+          .to(rig.lensGroup.rotation, { z: 0, duration: 0.26, ease: 'back.out(1.7)' });
+        showToast('Lens locked onto bayonet mount');
+      }
+      swingStrapRings(rig, 0.24);
+    }
+
+    function toggleLcd() {
+      const rig = activeRig();
+      state.lcdOpen = !state.lcdOpen;
+      document.getElementById('btn-lcd').classList.toggle('active', state.lcdOpen);
+      if (rig.lcdMode === 'tilt') {
+        gsap.to(rig.lcdPivot.rotation, { x: state.lcdOpen ? -0.92 : 0, duration: 0.65, ease: 'back.out(1.35)' });
+        showToast(state.lcdOpen ? 'Tilting 3" LCD angled upward' : 'LCD folded flush');
+      } else {
+        gsap.to(rig.lcdPivot.rotation, { y: state.lcdOpen ? 2.55 : 0, duration: 0.72, ease: 'power3.inOut' });
+        gsap.to(rig.lcdTilt.rotation, { x: state.lcdOpen ? -0.35 : 0, duration: 0.55, delay: state.lcdOpen ? 0.18 : 0, ease: 'back.out(1.4)' });
+        showToast(state.lcdOpen ? 'Vari-angle LCD swung open' : 'LCD folded flush');
+      }
+      if (state.lcdOpen) setCameraView('rear');
+    }
+
+    function toggleHood() {
+      const rig = activeRig();
+      state.hoodOn = !state.hoodOn;
+      document.getElementById('btn-hood').classList.toggle('active', state.hoodOn);
+      if (state.hoodOn) {
+        rig.hoodGroup.visible = true;
+        gsap.fromTo(rig.hoodGroup.scale, { x: 0.88, y: 0.88, z: 0.88 }, { x: 1, y: 1, z: 1, duration: 0.35, ease: 'back.out(1.7)' });
+        gsap.to(rig.hoodGroup.position, { z: state.exploded ? rig.explodeOffsets.hZ : 0, duration: 0.4, ease: 'power3.out' });
+      } else {
+        gsap.to(rig.hoodGroup.position, { z: rig.hoodGroup.position.z + 1.2, duration: 0.35, ease: 'power2.in', onComplete: () => { rig.hoodGroup.visible = false; } });
+      }
+    }
+
+    function setCameraView(view) {
+      document.querySelectorAll('[id^="view-"]').forEach(b => b.classList.remove('active'));
+      const btn = document.getElementById(`view-${view}`); if (btn) btn.classList.add('active');
+      const rig = activeRig();
+      const presets = {
+        hero: { theta: 0.62, phi: 1.24, radius: 7.1, look: [0.05, 0.12, 0.52] },
+        lens: { theta: 0.06, phi: 1.44, radius: 4.35, look: [0.08, -0.02, 1.15] },
+        top:  { theta: 0.32, phi: 0.34, radius: 5.8, look: [0.02, 0.72, 0.1] },
+        rear: rig.rearLook,
+        side: { theta: 1.56, phi: 1.38, radius: 5.2, look: [0.15, 0.05, 0.3] }
+      };
+      const p = presets[view] || presets.hero;
+      gsap.to(orbit, { targetTheta: p.theta, targetPhi: p.phi, targetRadius: p.radius, duration: 0.95, ease: 'power3.inOut' });
+      gsap.to(orbit.targetLookAt, { x: p.look[0], y: p.look[1], z: p.look[2], duration: 0.95, ease: 'power3.inOut' });
+    }
+
+    // 12 Principles Drawer
+    const PRINCIPLES = [
+      { id: 1, name: 'Squash & Stretch', desc: 'Body compresses 3% on mirror/shutter slap, then springs elastically.', run: triggerShutter },
+      { id: 2, name: 'Anticipation', desc: 'AF lamp pulses, shutter half-presses, and chassis draws back before firing.', run: triggerShutter },
+      { id: 3, name: 'Staging', desc: 'Dual strip softboxes & rim light sculpt every bevel on the turntable.', run: () => setCameraView('hero') },
+      { id: 4, name: 'Straight Ahead & Pose', desc: 'Keyframed view poses blended with continuous organic idle breathing.', run: () => setCameraView('top') },
+      { id: 5, name: 'Follow Through', desc: 'Metal strap lugs swing on delayed damped springs after every action.', run: () => swingStrapRings(activeRig(), 0.85) },
+      { id: 6, name: 'Slow In & Slow Out', desc: 'Expo & elastic GSAP curves give dials and views weighted inertia.', run: () => setCameraView('lens') },
+      { id: 7, name: 'Arc', desc: 'Scissor-arm flash hinge & tilting/flip LCD swing on true circular arcs.', run: toggleFlash },
+      { id: 8, name: 'Secondary Action', desc: 'Shot counter ticks, status LED blinks, histogram & LCD preview react.', run: triggerShutter },
+      { id: 9, name: 'Timing', desc: 'Snappy 55ms shutter actuation vs. deliberate 850ms engineering explode.', run: toggleExplode },
+      { id: 10, name: 'Exaggeration', desc: 'Bold flash flare, punchy mechanical recoil, and dramatic lens separation.', run: toggleExplode },
+      { id: 11, name: 'Solid Drawing', desc: 'Screws, port seams, distance window, baffle rings & vented metal hood.', run: () => setCameraView('side') },
+      { id: 12, name: 'Appeal', desc: 'Pebbled vulcanite leather, brushed silver plates & Super EBC optics.', run: () => switchModel(state.activeModel === 'dslr' ? 'xt30' : state.activeModel === 'xt30' ? 'xm5' : 'dslr') }
+    ];
+    const listEl = document.getElementById('principles-list');
+    PRINCIPLES.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'principle-chip rounded-xl px-2.5 py-2 text-left';
+      btn.innerHTML = `<div class="text-[11px] font-semibold text-white">${p.id}. ${p.name}</div><div class="text-[10px] text-neutral-400 leading-snug mt-0.5">${p.desc}</div>`;
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.principle-chip').forEach(c => c.classList.remove('lit'));
+        btn.classList.add('lit'); p.run();
+      });
+      listEl.appendChild(btn);
+    });
+
+    // =========================================================================
+    // 10. UI EVENT WIRING
+    // =========================================================================
+    document.getElementById('model-dslr').addEventListener('click', () => switchModel('dslr'));
+    document.getElementById('model-xt30').addEventListener('click', () => switchModel('xt30'));
+    document.getElementById('model-xm5').addEventListener('click', () => switchModel('xm5'));
+    document.getElementById('btn-shutter').addEventListener('click', triggerShutter);
+    document.getElementById('btn-flash').addEventListener('click', toggleFlash);
+    document.getElementById('btn-explode').addEventListener('click', toggleExplode);
+    document.getElementById('btn-lens-detach').addEventListener('click', toggleLensDetach);
+    document.getElementById('btn-lcd').addEventListener('click', toggleLcd);
+    document.getElementById('btn-hood').addEventListener('click', toggleHood);
+
+    ['hero','lens','top','rear','side'].forEach(v => {
+      document.getElementById(`view-${v}`).addEventListener('click', () => setCameraView(v));
+    });
+
+    const studioDrawer = document.getElementById('studio-drawer');
+    const toggleDrawerBtn = document.getElementById('btn-controls');
+    const openDrawerTab = (tabName) => {
+      studioDrawer.classList.remove('translate-x-full', 'opacity-0', 'pointer-events-none');
+      ['camera', 'fx', 'principles'].forEach(t => {
+        const panel = document.getElementById(`tab-panel-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tabName);
+        if (btn) btn.classList.toggle('active', t === tabName);
+      });
+    };
+    const closeDrawer = () => {
+      studioDrawer.classList.add('translate-x-full', 'opacity-0', 'pointer-events-none');
+      toggleDrawerBtn.classList.remove('active');
+    };
+    toggleDrawerBtn.addEventListener('click', () => {
+      const isClosed = studioDrawer.classList.contains('translate-x-full');
+      if (isClosed) { openDrawerTab('camera'); toggleDrawerBtn.classList.add('active'); }
+      else closeDrawer();
+    });
+    document.getElementById('close-drawer').addEventListener('click', closeDrawer);
+    ['camera', 'fx', 'principles'].forEach(t => {
+      document.getElementById(`tab-btn-${t}`).addEventListener('click', () => openDrawerTab(t));
+    });
+
+    const soundBtn = document.getElementById('btn-sound');
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? 'SFX' : 'Mute';
+      soundBtn.classList.toggle('active', soundEnabled);
+      showToast(soundEnabled ? 'Shutter audio enabled' : 'Audio muted');
+    });
+
+    document.getElementById('slider-aperture').addEventListener('input', (e) => {
+      state.aperture = parseFloat(e.target.value);
+      document.getElementById('val-aperture').textContent = `f/${state.aperture.toFixed(1)}`;
+      document.getElementById('hud-readout').textContent = `1/250  f/${state.aperture.toFixed(1)}`;
+      updateApertureBlades(activeRig(), state.aperture, false);
+      updateAllLcds();
+    });
+
+    document.getElementById('slider-focus').addEventListener('input', (e) => {
+      state.focus = parseFloat(e.target.value);
+      const rig = activeRig();
+      const dist = (0.45 + state.focus * 5.55).toFixed(2);
+      document.getElementById('val-focus').textContent = state.focus > 0.96 ? '∞' : `${dist}m`;
+      gsap.to(rig.focusRing.rotation, { z: state.focus * 2.4, duration: 0.25, ease: 'power2.out' });
+      gsap.to(rig.midLensGlass.position, { z: rig.midLensBaseZ + state.focus * 0.24, duration: 0.25, ease: 'power2.out' });
+      updateAllLcds();
+    });
+
+    document.getElementById('slider-light').addEventListener('input', (e) => {
+      const deg = parseFloat(e.target.value);
+      document.getElementById('val-light').textContent = `${deg}°`;
+      const rad = (deg * Math.PI) / 180;
+      keyLight.position.set(Math.sin(rad) * 7.8, 6.2, Math.cos(rad) * 7.8);
+      keyBeam.position.copy(keyLight.position);
+      keyBeam.lookAt(0, -0.5, 0);
+      keyBeam.rotateX(-Math.PI / 2);
+    });
+
+
+    // FX Pipeline Layer Toggles (A/B compare each rendering upgrade live!)
+    let fxBloomOn = true;
+    document.getElementById('fx-reflection').addEventListener('click', (e) => {
+      const on = e.currentTarget.classList.toggle('active');
+      reflectionGroup.visible = on;
+      plinth.material.opacity = on ? 0.72 : 1.0;
+      showToast(on ? 'Planar reflection ON' : 'Planar reflection OFF');
+    });
+    document.getElementById('fx-volumetric').addEventListener('click', (e) => {
+      const on = e.currentTarget.classList.toggle('active');
+      volumetricGroup.visible = on;
+      showToast(on ? 'Volumetric light beams ON' : 'Volumetric light beams OFF');
+    });
+    document.getElementById('fx-bloom').addEventListener('click', (e) => {
+      fxBloomOn = e.currentTarget.classList.toggle('active');
+      bloomSprites.forEach(s => s.visible = fxBloomOn);
+      showToast(fxBloomOn ? 'Emissive bloom halos ON' : 'Emissive bloom halos OFF');
+    });
+    document.getElementById('fx-instanced').addEventListener('click', (e) => {
+      const on = e.currentTarget.classList.toggle('active');
+      instancedKnurlGroups.forEach(g => g.visible = on);
+      plinthBolts.visible = on;
+      showToast(on ? 'Instanced CNC knurls & bolts ON' : 'Instanced hardware OFF');
+    });
+
+    // Live Color Grading Presets
+    const gradeMap = {
+      neutral: { cls: 'grade-neutral', exp: 1.32, fog: '#07090d', name: 'Cinema Neutral' },
+      classic: { cls: 'grade-classic', exp: 1.28, fog: '#0d0c0b', name: 'Fuji Classic Chrome' },
+      teal:    { cls: 'grade-teal',    exp: 1.38, fog: '#060c12', name: 'Teal & Gold LUT' },
+      noir:    { cls: 'grade-noir',    exp: 1.36, fog: '#050506', name: 'Noir Monochrome' }
+    };
+    Object.keys(gradeMap).forEach(k => {
+      document.getElementById(`grade-${k}`).addEventListener('click', () => {
+        Object.keys(gradeMap).forEach(id => {
+          document.getElementById(`grade-${id}`).classList.toggle('active', id === k);
+          document.body.classList.remove(gradeMap[id].cls);
+        });
+        document.body.classList.add(gradeMap[k].cls);
+        renderer.toneMappingExposure = gradeMap[k].exp;
+        scene.fog.color.set(gradeMap[k].fog);
+        scene.background.set(gradeMap[k].fog);
+        showToast(`Color Grade: ${gradeMap[k].name}`);
+      });
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); triggerShutter(); }
+    });
+
+    gsap.fromTo(models.dslr.root.position, { y: 1.6, z: -0.6 }, { y: 0, z: 0, duration: 1.15, ease: 'elastic.out(1, 0.55)', onStart: () => swingStrapRings(models.dslr, 0.45) });
+    gsap.fromTo(models.dslr.root.rotation, { y: -0.65, x: -0.18 }, { y: 0, x: 0, duration: 1.25, ease: 'expo.out' });
+
+    // =========================================================================
+    // 11. ANIMATION LOOP & RESIZE
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      const rig = activeRig();
+
+      if (!state.shutterBusy && !state.switching) {
+        rig.chassisPivot.position.y = Math.sin(t * 1.45) * 0.04;
+        rig.chassisPivot.rotation.z = Math.sin(t * 0.92) * 0.008;
+        rig.chassisPivot.rotation.x = Math.cos(t * 0.72) * 0.006;
+      }
+
+      // Animate Volumetric Light Beam shimmer
+      keyBeam.material.uniforms.uTime.value = t;
+      rimBeam.material.uniforms.uTime.value = t * 0.85;
+
+      // Animate Instanced Bokeh Dust Orbs
+      for (let i = 0; i < dustCount; i++) {
+        const s = dustSeeds[i];
+        dummy.position.set(
+          s.x + Math.sin(t * s.speed + s.phase) * 0.18,
+          s.y + Math.cos(t * s.speed * 0.7 + s.phase) * 0.14,
+          s.z + Math.cos(t * s.speed * 0.5 + s.phase) * 0.15
+        );
+        dummy.scale.setScalar(s.scale * (0.85 + 0.15 * Math.sin(t * 1.6 + s.phase)));
+        dummy.updateMatrix();
+        dustPoints.setMatrixAt(i, dummy.matrix);
+      }
+      dustPoints.instanceMatrix.needsUpdate = true;
+
+      // Sync live Planar Reflection with active camera rig transform
+      ['dslr', 'xt30', 'xm5'].forEach(k => {
+        const srcRig = models[k].root;
+        const refRig = reflections[k];
+        refRig.visible = srcRig.visible;
+        if (srcRig.visible) {
+          refRig.position.copy(srcRig.position);
+          refRig.position.y += models[k].chassisPivot.position.y;
+          refRig.rotation.copy(srcRig.rotation);
+          refRig.scale.copy(srcRig.scale);
+        }
+      });
+
+      if (!orbit.isDragging) {
+        orbit.targetTheta += orbit.velTheta;
+        orbit.targetPhi = Math.max(0.22, Math.min(Math.PI * 0.56, orbit.targetPhi + orbit.velPhi));
+        orbit.velTheta *= 0.92; orbit.velPhi *= 0.92;
+      }
+      orbit.theta += (orbit.targetTheta - orbit.theta) * 0.11;
+      orbit.phi += (orbit.targetPhi - orbit.phi) * 0.11;
+      orbit.radius += (orbit.targetRadius - orbit.radius) * 0.11;
+      orbit.lookAt.lerp(orbit.targetLookAt, 0.11);
+
+      camera.position.set(
+        orbit.lookAt.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+        orbit.lookAt.y + orbit.radius * Math.cos(orbit.phi),
+        orbit.lookAt.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+      );
+      camera.lookAt(orbit.lookAt);
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h);
+    });
+    window.addEventListener('load', () => {
+      animate();
+      setTimeout(() => showToast('Try Ports & Lens views to inspect micro-details'), 750);
+    });
+  </script>
+</body>
+</html>

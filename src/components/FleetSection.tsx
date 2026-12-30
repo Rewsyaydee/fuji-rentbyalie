@@ -4,8 +4,9 @@ import { useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useMotionValue } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
-import { PRIMARY_CAMERA } from "@/data/cameras";
+import { PRIMARY_CAMERA, RENTABLE_CAMERAS } from "@/data/cameras";
 import { scrollToId } from "@/lib/scroll";
+import Reveal from "./Reveal";
 
 export default function FleetSection() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -16,6 +17,7 @@ export default function FleetSection() {
 
   const activeIndex = hovered ?? pinned;
   const activeRow = PRIMARY_CAMERA.kitRows[activeIndex];
+  const secondaryKit = RENTABLE_CAMERAS[1];
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     if (event.pointerType !== "mouse") return;
@@ -31,14 +33,14 @@ export default function FleetSection() {
       id="fleet"
       onPointerMove={onPointerMove}
       className="relative scroll-mt-24 bg-cream py-24 md:py-32"
-      aria-label="The Fujifilm X-M5 kit"
+      aria-label="The Fujifilm rental kits — X-M5 and X-T30 II"
     >
       <div className="shell">
-        <div className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow text-ink/55">02 — The kit</p>
             <h2 className="mt-4 max-w-xl font-display text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[0.95] tracking-[-0.01em]">
-              One kit. Five rows.
+              Every item in the bag.
               <br />
               <em className="italic">Nothing else to chase.</em>
             </h2>
@@ -46,17 +48,17 @@ export default function FleetSection() {
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-ink/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em]">
               <span className="h-1.5 w-1.5 rounded-full bg-mustard" />
-              {PRIMARY_CAMERA.units} unit only
+              Two kits · 1 unit each
             </span>
             <span className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-ink/50 md:inline">
               Hover a row
             </span>
           </div>
-        </div>
+        </Reveal>
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14">
           {/* Flat-lay + hotspots */}
-          <div>
+          <Reveal className="min-w-0">
             <div className="relative overflow-hidden rounded-[28px] border border-ink/15 bg-cream-deep">
               <div className="relative aspect-[16/10]">
                 <Image
@@ -88,7 +90,7 @@ export default function FleetSection() {
                   );
                 })}
                 <span className="pointer-events-none absolute left-4 top-4 rounded-full border border-ink/15 bg-cream/85 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] backdrop-blur-sm">
-                  Kit flat-lay · 5 items
+                  X-M5 kit flat-lay · 5 items
                 </span>
               </div>
             </div>
@@ -102,10 +104,10 @@ export default function FleetSection() {
               ))}
             </ul>
             <p className="mt-4 text-sm text-ink/60">{PRIMARY_CAMERA.rule}</p>
-          </div>
+          </Reveal>
 
           {/* Hover rows */}
-          <div>
+          <Reveal className="min-w-0" delay={0.08}>
             <div className="border-t border-ink/15">
               {PRIMARY_CAMERA.kitRows.map((row, index) => {
                 const active = activeIndex === index;
@@ -163,6 +165,24 @@ export default function FleetSection() {
               })}
             </div>
 
+            {secondaryKit ? (
+              <div className="mt-5 rounded-2xl border border-ink/15 bg-cream-deep/45 p-4 md:p-5">
+                <p className="eyebrow text-ink/55">Also in the fleet</p>
+                <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="font-display text-[1.55rem] leading-none">
+                    {secondaryKit.name}
+                  </p>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink/55">
+                    from RM{secondaryKit.fromPrice}/day
+                  </span>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-ink/70">
+                  {secondaryKit.quotes.join(" · ")}. Same rate card as the X-M5
+                  and the same live calendar.
+                </p>
+              </div>
+            ) : null}
+
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <button
                 type="button"
@@ -173,10 +193,11 @@ export default function FleetSection() {
                 <ArrowUpRight size={15} />
               </button>
               <p className="max-w-xs text-sm text-ink/65">
-                One unit. The first paid RM50 deposit locks the dates.
+                One unit per kit and one shared calendar. The first paid RM50
+                deposit locks the dates.
               </p>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
 

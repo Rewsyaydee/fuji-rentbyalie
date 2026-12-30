@@ -1,5 +1,6 @@
 import { TERMS } from "@/data/site";
 import Accordion from "./Accordion";
+import Reveal from "./Reveal";
 
 export default function TermsSection() {
   const items = TERMS.map((term) => ({
@@ -15,7 +16,7 @@ export default function TermsSection() {
       aria-label="Terms and conditions"
     >
       <div className="shell">
-        <div className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow text-ink/55">08 — Terms &amp; conditions</p>
             <h2 className="mt-4 max-w-2xl font-display text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[0.95] tracking-[-0.01em]">
@@ -26,16 +27,16 @@ export default function TermsSection() {
             These are the same terms Aliya sends on WhatsApp. By booking, you
             agree to all eight.
           </p>
-        </div>
+        </Reveal>
 
-        <div className="mt-8">
+        <Reveal className="mt-8" delay={0.05}>
           <Accordion items={items} defaultOpen="term-1" />
-        </div>
+        </Reveal>
 
-        <p className="mt-6 text-sm text-ink/55">
+        <Reveal as="p" className="mt-6 text-sm text-ink/55" y={12}>
           Deposit is refundable subject to the terms above. Late returns
           without notice incur RM65/day.
-        </p>
+        </Reveal>
       </div>
     </section>
   );

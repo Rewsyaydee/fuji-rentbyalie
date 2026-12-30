@@ -1,4 +1,9 @@
-import { DEPOSIT_RM, RATE_TIERS, type RateTier } from "@/data/site";
+import { rateCardFor } from "@/data/cameras";
+import {
+  STANDARD_RATE_CARD,
+  type RateCard,
+  type RateTier,
+} from "@/data/site";
 
 export interface Quote {
   days: number;
@@ -20,11 +25,14 @@ export function daysInclusive(start: string, end: string): number {
   return Math.round((e - s) / DAY_MS) + 1;
 }
 
-export function tierForDays(days: number): RateTier {
+export function tierForDays(
+  days: number,
+  card: RateCard = STANDARD_RATE_CARD,
+): RateTier {
   if (!Number.isFinite(days) || days < 1) {
     throw new RangeError(`No rate tier for ${days} days`);
   }
-  const tier = RATE_TIERS.find(
+  const tier = card.tiers.find(
     (candidate) =>
       days >= candidate.minDays &&
       (candidate.maxDays === null || days <= candidate.maxDays),
@@ -33,11 +41,14 @@ export function tierForDays(days: number): RateTier {
   return tier;
 }
 
-export function quoteForDays(days: number): Quote {
+export function quoteForDays(
+  days: number,
+  card: RateCard = STANDARD_RATE_CARD,
+): Quote {
   if (!Number.isInteger(days) || days < 1) {
     throw new RangeError("days must be a positive integer");
   }
-  const tier = tierForDays(days);
+  const tier = tierForDays(days, card);
   const rentalSubtotal = tier.ratePerDay * days;
   return {
     days,
@@ -45,13 +56,30 @@ export function quoteForDays(days: number): Quote {
     tierLabel: tier.label,
     ratePerDay: tier.ratePerDay,
     rentalSubtotal,
-    deposit: DEPOSIT_RM,
-    total: rentalSubtotal + DEPOSIT_RM,
+    deposit: card.deposit,
+    total: rentalSubtotal + card.deposit,
   };
 }
 
-export function quoteForRange(start: string, end: string): Quote | null {
+export function quoteForRange(
+  start: string,
+  end: string,
+  card: RateCard = STANDARD_RATE_CARD,
+): Quote | null {
   const days = daysInclusive(start, end);
   if (days < 1) return null;
-  return quoteForDays(days);
+  return quoteForDays(days, card);
+}
+
+/** Per-camera variants — each rentable camera carries its own rate card. */
+export function quoteForCameraDays(cameraId: string, days: number): Quote {
+  return quoteForDays(days, rateCardFor(cameraId));
+}
+
+export function quoteForCameraRange(
+  cameraId: string,
+  start: string,
+  end: string,
+): Quote | null {
+  return quoteForRange(start, end, rateCardFor(cameraId));
 }

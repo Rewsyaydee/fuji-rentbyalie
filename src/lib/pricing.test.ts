@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  CAMERAS,
+  RENTABLE_CAMERAS,
+  getCamera,
+  rateCardFor,
+} from "@/data/cameras";
+import type { RateCard } from "@/data/site";
+import {
   daysInclusive,
+  quoteForCameraDays,
+  quoteForCameraRange,
   quoteForDays,
   quoteForRange,
   tierForDays,
@@ -77,5 +86,52 @@ describe("quoteForRange", () => {
 
   it("returns null for a reversed range", () => {
     expect(quoteForRange("2027-01-12", "2027-01-10")).toBeNull();
+  });
+});
+
+describe("per-camera rate cards", () => {
+  it("rents exactly the X-M5 and X-T30 II; AURA-X1 stays preview-only", () => {
+    expect(RENTABLE_CAMERAS.map((camera) => camera.id)).toEqual([
+      "xm5",
+      "xt30",
+    ]);
+    expect(getCamera("aura-x1")?.rentable).toBe(false);
+    expect(getCamera("aura-x1")?.rateCard).toBeNull();
+    expect(CAMERAS.filter((camera) => camera.rentable)).toHaveLength(2);
+  });
+
+  it("quotes both rentable kits against the same standard card", () => {
+    for (const camera of RENTABLE_CAMERAS) {
+      expect(quoteForCameraDays(camera.id, 1).total).toBe(115);
+      expect(quoteForCameraDays(camera.id, 3).total).toBe(230);
+      expect(quoteForCameraDays(camera.id, 6).total).toBe(380);
+      expect(
+        quoteForCameraRange(camera.id, "2027-01-10", "2027-01-12")?.total,
+      ).toBe(230);
+    }
+  });
+
+  it("gives each kit its own rate-card object and falls back for preview rigs", () => {
+    const xm5 = getCamera("xm5")!;
+    const xt30 = getCamera("xt30")!;
+    expect(xm5.rateCard).not.toBe(xt30.rateCard);
+    expect(rateCardFor("mt-unknown")).toBe(xm5.rateCard);
+    // Preview-only ids never receive a made-up rate card of their own.
+    expect(rateCardFor("aura-x1")).toBe(xm5.rateCard);
+  });
+
+  it("honours a custom rate card for future per-camera divergence", () => {
+    const custom: RateCard = {
+      deposit: 100,
+      tiers: [
+        { id: "flat", index: "01", label: "Flat", minDays: 1, maxDays: null, ratePerDay: 70 },
+      ],
+    };
+    const quote = quoteForDays(4, custom);
+    expect(quote.ratePerDay).toBe(70);
+    expect(quote.rentalSubtotal).toBe(280);
+    expect(quote.deposit).toBe(100);
+    expect(quote.total).toBe(380);
+    expect(tierForDays(4, custom).index).toBe("01");
   });
 });

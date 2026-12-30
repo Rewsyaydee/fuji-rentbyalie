@@ -30,7 +30,7 @@ export const NAV_LINKS = [
 export const HERO = {
   image: "/images/gallery/sunset/sunset-01.webp",
   swapImage: "/images/gallery/sunset/sunset-02.webp",
-  eyebrow: "Fujifilm X-M5 Kit · Selangor & KL",
+  eyebrow: "Fujifilm X-M5 & X-T30 II Kits · Selangor & KL",
   line1: "Shoot straight out of camera.",
   line2: "Rent Fuji in Puchong.",
   pill: "From RM55/day • RM50 Deposit",
@@ -47,13 +47,31 @@ export const HERO_CALLOUTS = [
 
 export const DEPOSIT_RM = 50;
 
+export interface RateTier {
+  id: string;
+  index: string;
+  label: string;
+  minDays: number;
+  maxDays: number | null;
+  ratePerDay: number;
+}
+
 export const RATE_TIERS = [
   { id: "tier-1", index: "01", label: "1–2 days", minDays: 1, maxDays: 2, ratePerDay: 65 },
   { id: "tier-2", index: "02", label: "3–5 days", minDays: 3, maxDays: 5, ratePerDay: 60 },
   { id: "tier-3", index: "03", label: "6+ days", minDays: 6, maxDays: null, ratePerDay: 55 },
-] as const;
+] as const satisfies readonly RateTier[];
 
-export type RateTier = (typeof RATE_TIERS)[number];
+/** Per-camera pricing card. Both rentable kits currently share this one. */
+export interface RateCard {
+  tiers: readonly RateTier[];
+  deposit: number;
+}
+
+export const STANDARD_RATE_CARD: RateCard = {
+  tiers: RATE_TIERS,
+  deposit: DEPOSIT_RM,
+};
 
 export const TERMS = [
   {
@@ -102,7 +120,7 @@ export const BOOKING_STEPS = [
   {
     n: "01",
     title: "Pick dates & bag",
-    body: "Choose your dates, check live availability and add the X-M5 kit to your booking bag.",
+    body: "Choose your dates, check live availability and add the X-M5 or X-T30 II kit to your booking bag.",
   },
   {
     n: "02",
@@ -139,6 +157,10 @@ export const LOGISTICS = [
 export type LogisticsId = (typeof LOGISTICS)[number]["id"];
 
 export const FAQS = [
+  {
+    q: "Which cameras can I rent?",
+    a: "Two kits: the Fujifilm X-M5 (body with the 15–45mm kit lens) and the Fujifilm X-T30 II (body with the XF 35mm f/1.4 R lens; remaining accessories confirmed on WhatsApp). Both share the same rate card and one live calendar. The AURA-X1 shown as a model in the 3D studio is a preview-only concept — it is not for rent.",
+  },
   {
     q: "When do I get the RM50 deposit back?",
     a: "The RM50 is refunded right after the kit is inspected on return, as long as everything is undamaged and complete. It is kept separate from the rental fee.",
@@ -330,7 +352,7 @@ export const MANIFESTO: ManifestoToken[] = [
     text: "Fuji.rentbyAlie is a Puchong rental desk for people who shoot straight out of camera",
   },
   { type: "chip", src: "/images/gallery/winter/winter-01.webp", alt: "Snowy valley" },
-  { type: "text", text: ". One Fujifilm X-M5 kit, honest daily rates" },
+  { type: "text", text: ". Two Fujifilm kits — the X-M5 and X-T30 II — honest daily rates" },
   { type: "chip", src: "/images/gallery/sunset/sunset-01.webp", alt: "Sunset horizon" },
   { type: "text", text: ", a RM50 deposit that comes back to you" },
   { type: "chip", src: "/images/gallery/greens/greens-01.webp", alt: "Green valley" },
@@ -345,6 +367,6 @@ export const TICKER_ITEMS = [
   "RM55/DAY FROM",
   "RM50 DEPOSIT",
   "BANDAR BUKIT PUCHONG 2",
-  "FUJIFILM X-M5 KIT",
+  "FUJIFILM X-M5 + X-T30 II",
   "STRAIGHT OUT OF CAMERA",
 ] as const;

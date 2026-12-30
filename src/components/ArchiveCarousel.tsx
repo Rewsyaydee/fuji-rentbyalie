@@ -14,6 +14,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { GALLERY, GALLERY_FILTERS, type GalleryFilterId } from "@/data/site";
 import { lockScroll, unlockScroll } from "@/lib/scroll";
+import Reveal from "./Reveal";
 
 interface DragState {
   active: boolean;
@@ -194,7 +195,7 @@ export default function ArchiveCarousel() {
       aria-label="Raw Shots — real photos from the X-M5"
     >
       <div className="shell">
-        <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow text-cream/55">03 — Raw Shots</p>
             <h2 className="mt-4 max-w-2xl font-display text-[clamp(2.6rem,5.6vw,5rem)] leading-[0.95] tracking-[-0.01em]">
@@ -228,7 +229,7 @@ export default function ArchiveCarousel() {
               );
             })}
           </div>
-        </div>
+        </Reveal>
 
         <div className="mt-8 flex items-center justify-between gap-4">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-cream/60">
@@ -295,7 +296,7 @@ export default function ArchiveCarousel() {
                 image.portrait
                   ? "aspect-[3/4] w-[64vw] sm:w-[300px] md:w-[330px]"
                   : "aspect-[4/3] w-[84vw] sm:w-[440px] md:w-[500px]"
-              } ${seen ? "film-develop" : "opacity-0"}`}
+              } ${seen ? "film-develop" : ""}`}
             >
               <Image
                 src={image.src}

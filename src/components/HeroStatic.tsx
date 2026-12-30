@@ -8,7 +8,7 @@ export default function HeroStatic() {
     <section
       id="top"
       className="relative h-svh min-h-[620px] w-full overflow-hidden bg-cream"
-      aria-label="Fuji.rentbyAlie — Fujifilm X-M5 kit"
+      aria-label="Fuji.rentbyAlie — Fujifilm X-M5 and X-T30 II rental kits"
     >
       <Image
         src={HERO.image}

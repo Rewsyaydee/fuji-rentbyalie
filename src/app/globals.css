@@ -127,12 +127,91 @@ a {
   animation: marquee var(--marquee-duration, 28s) linear infinite;
 }
 
+/* --------------------------------------------------------------------------
+ * Manifesto reveal — the copy ships fully visible; JS "arms" it in a layout
+ * effect just before paint, so no-JS and failed-script visitors keep reading.
+ * ----------------------------------------------------------------------- */
+[data-manifesto][data-armed="true"] [data-reveal="word"] {
+  opacity: 0.14;
+}
+
+[data-manifesto][data-armed="true"] [data-reveal="chip"] {
+  opacity: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Rates 3D studio control deck range sliders (obsidian panel)
+ * ----------------------------------------------------------------------- */
+.studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.studio-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5.5px;
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  border: 2px solid #0a0d13;
+  background: var(--color-mustard);
+  box-shadow: 0 0 0 1px rgba(232, 207, 105, 0.45);
+  transition: transform 0.15s ease;
+}
+
+.studio-range:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.studio-range::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.studio-range::-moz-range-thumb {
+  height: 12px;
+  width: 12px;
+  border-radius: 999px;
+  border: 2px solid #0a0d13;
+  background: var(--color-mustard);
+}
+
+.studio-range:focus-visible {
+  outline: 2px solid var(--color-mustard);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+/* Reduced-motion circuit-breaker: nothing stays hidden, nothing moves. */
 @media (prefers-reduced-motion: reduce) {
-  .film-develop {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .film-develop,
+  .marquee-track {
     animation: none;
   }
 
-  .marquee-track {
-    animation: none;
+  [data-manifesto] [data-reveal],
+  [data-reveal-block] {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
+  .studio-range::-webkit-slider-thumb {
+    transition: none;
   }
 }

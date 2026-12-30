@@ -12,17 +12,20 @@ import {
 } from "react";
 import {
   bagTotals,
+  findBagOverlap,
   loadBag,
   saveBag,
   type BagItem,
   type BagTotals,
 } from "@/lib/storage";
+import { formatRangeShort } from "@/lib/dates";
 
 interface BookingContextValue {
   items: BagItem[];
   totals: BagTotals;
   count: number;
-  addItem: (item: BagItem) => void;
+  /** Returns false (and announces why) when the dates overlap a bag item. */
+  addItem: (item: BagItem) => boolean;
   removeItem: (id: string) => void;
   clearBag: () => void;
   isOpen: boolean;
@@ -66,16 +69,31 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     noticeTimer.current = setTimeout(() => setNotice(null), 3400);
   }, []);
 
-  const addItem = useCallback((item: BagItem) => {
-    setItems((previous) => {
-      const exists = previous.some((entry) => entry.id === item.id);
-      if (exists) {
-        return previous.map((entry) => (entry.id === item.id ? item : entry));
+  const addItem = useCallback(
+    (item: BagItem): boolean => {
+      const conflict = findBagOverlap(items, item);
+      if (conflict) {
+        announce(
+          `Those dates overlap your ${conflict.cameraName} (${formatRangeShort(
+            conflict.start,
+            conflict.end,
+          )}). Remove it or pick different dates.`,
+        );
+        return false;
       }
-      return [...previous, item];
-    });
-    setIsOpen(true);
-  }, []);
+      setItems((previous) => {
+        if (findBagOverlap(previous, item)) return previous;
+        const exists = previous.some((entry) => entry.id === item.id);
+        if (exists) {
+          return previous.map((entry) => (entry.id === item.id ? item : entry));
+        }
+        return [...previous, item];
+      });
+      setIsOpen(true);
+      return true;
+    },
+    [items, announce],
+  );
 
   const removeItem = useCallback((id: string) => {
     setItems((previous) => previous.filter((entry) => entry.id !== id));

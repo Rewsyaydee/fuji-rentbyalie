@@ -146,7 +146,7 @@ export default function HeroStage() {
       ref={sectionRef}
       id="top"
       className="relative h-[320vh] bg-cream"
-      aria-label="Fuji.rentbyAlie — Fujifilm X-M5 kit"
+      aria-label="Fuji.rentbyAlie — Fujifilm X-M5 and X-T30 II rental kits"
     >
       <div className="sticky top-0 h-svh w-full overflow-hidden">
         <div

@@ -30,7 +30,7 @@ const mono = JetBrains_Mono({
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? SITE.url;
 
 const description =
-  "Rent the Fujifilm X-M5 kit in Bandar Bukit Puchong 2 — from RM55/day with a RM50 refundable deposit. Live availability, WhatsApp booking, straight-out-of-camera photography.";
+  "Rent the Fujifilm X-M5 or X-T30 II kit in Bandar Bukit Puchong 2 — from RM55/day with a RM50 refundable deposit. Shared live availability, 3D studio preview, WhatsApp booking, straight-out-of-camera photography.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -39,6 +39,7 @@ export const metadata: Metadata = {
   keywords: [
     "Fuji rental Puchong",
     "Fujifilm X-M5 rental Malaysia",
+    "Fujifilm X-T30 II rental Malaysia",
     "camera rental Selangor",
     "Fuji.rentbyAlie",
     "camera rental Bandar Bukit Puchong",

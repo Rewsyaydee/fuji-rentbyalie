@@ -24,7 +24,7 @@ export default function MobileBookingBar() {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-center justify-between gap-3 rounded-full border border-ink/15 bg-cream/95 py-2.5 pl-5 pr-2.5 shadow-[0_18px_40px_-22px_rgba(74,56,44,0.55)] backdrop-blur-md">
-        <span className="eyebrow text-ink/70">X-M5 · from RM55/day</span>
+        <span className="eyebrow text-ink/70">X-M5 &amp; X-T30 II · from RM55/day</span>
         {count > 0 ? (
           <button
             type="button"

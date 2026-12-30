@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { FAQS, SITE } from "@/data/site";
 import Accordion from "./Accordion";
+import Reveal from "./Reveal";
 
 export default function FaqSection() {
   const items = FAQS.map((faq, index) => ({
@@ -10,7 +11,7 @@ export default function FaqSection() {
   }));
 
   const waHref = `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(
-    "Hi Fuji.rentbyAlie! I have a question about renting the X-M5 kit.",
+    "Hi Fuji.rentbyAlie! I have a question about renting the Fujifilm kits.",
   )}`;
 
   return (
@@ -20,7 +21,7 @@ export default function FaqSection() {
       aria-label="Frequently asked questions"
     >
       <div className="shell">
-        <div className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
+        <Reveal className="flex flex-col gap-6 border-b border-ink/10 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="eyebrow text-ink/55">09 — FAQ</p>
             <h2 className="mt-4 max-w-xl font-display text-[clamp(2.6rem,5.4vw,4.8rem)] leading-[0.95] tracking-[-0.01em]">
@@ -31,12 +32,18 @@ export default function FaqSection() {
             Everything people ask before their first pickup — deposit, SD card,
             filters and delivery.
           </p>
-        </div>
+        </Reveal>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <Accordion items={items} defaultOpen="faq-1" />
+          <Reveal delay={0.04}>
+            <Accordion items={items} defaultOpen="faq-1" />
+          </Reveal>
 
-          <aside className="h-fit rounded-[28px] border border-ink/15 bg-cream-deep/70 p-6 md:p-8">
+          <Reveal
+            as="aside"
+            className="h-fit rounded-[28px] border border-ink/15 bg-cream-deep/70 p-6 md:p-8"
+            delay={0.1}
+          >
             <p className="eyebrow text-ink/55">Still unsure?</p>
             <p className="mt-3 font-display text-[2rem] leading-[1.05]">
               Ask Aliya directly.
@@ -58,7 +65,7 @@ export default function FaqSection() {
             <p className="mt-5 text-xs leading-relaxed text-ink/55">
               {SITE.pdpa}
             </p>
-          </aside>
+          </Reveal>
         </div>
       </div>
     </section>
